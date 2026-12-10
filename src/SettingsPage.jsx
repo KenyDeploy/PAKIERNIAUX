@@ -2,13 +2,15 @@ import { useState } from "react";
 import { ArrowLeft, Palette, UserRound, Bell, Ruler, Volume2, Shield, Info } from "lucide-react";
 import { themes, themeFor, saveTheme, exportSnapshot } from "./preferences.js";
 import { readBackup, restoreBackup } from "./backup.js";
+import { downloadText } from "./reports.js";
 import "./Settings.css";
 
-export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,onSync,onSignOut,onPersist,onPreview,onBack,onProfile}) {
+export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,conflictBackup,onSync,onSignOut,onPersist,onPreview,onBack,onProfile}) {
   const [draft,setDraft]=useState(themeFor(data.preferences?.theme).id);
   const [error,setError]=useState("");
   const [saved,setSaved]=useState("");
   const [backup,setBackup]=useState(null);
+  const recovery = conflictBackup?.();
   const choose=id=>{setDraft(id);onPreview(id);setSaved("");setError("");};
   const save=()=>{try{if(onPersist(current=>saveTheme(current,draft))){onPreview(null);setSaved("Motyw zapisany.");setError("");}else setError("Nie zapisano motywu. Podgląd pozostaje aktywny; spróbuj ponownie.");}catch(cause){setError(cause.message);}};
   const reset=()=>{const id=themeFor(data.preferences?.theme).id;setDraft(id);onPreview(null);setError("");setSaved("Przywrócono zapisany motyw.");};
@@ -42,6 +44,10 @@ export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,
     <section className="settings-section"><h2><Volume2 size={19}/>Dźwięki</h2><p>Alarm końca przerwy nie jest jeszcze dostępny. Pozostały czas jest widoczny w treningu.</p></section>
     <section className="settings-section"><h2><Shield size={19}/>Dane i prywatność</h2>
       <button type="button" onClick={download}>Pobierz moje dane (JSON)</button>
+      {recovery && <div className="settings-actions">
+        <button type="button" onClick={() => downloadText(exportSnapshot(recovery.device),"pakiernia-kopia-urządzenia.json","application/json")}>Pobierz kopię urządzenia</button>
+        <button type="button" onClick={() => downloadText(exportSnapshot(recovery.cloud),"pakiernia-kopia-chmury.json","application/json")}>Pobierz kopię chmury</button>
+      </div>}
       <p>Kopia zawiera wpisy i ustawienia. Pliki zdjęć progresu pobierzesz w widoku Sylwetka → Zdjęcia.</p>
       <label>Wybierz kopię JSON<input type="file" accept=".json,application/json" onChange={async event => {
         const file = event.target.files?.[0];

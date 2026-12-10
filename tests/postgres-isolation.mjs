@@ -22,6 +22,13 @@ try {
     create table public.products(id integer primary key, name text);
     insert into public.products values (1,'Przykład');
     grant all on public.products to authenticated, anon;
+    create schema storage; grant usage on schema storage to authenticated, anon;
+    create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
+    create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
+    create function storage.foldername(name text) returns text[] language sql immutable as $$ select split_part($1,'/',1) || array[split_part($1,'/',2)] $$;
+    create function storage.filename(name text) returns text language sql immutable as $$ select split_part($1,'/',3) $$;
+    alter table storage.objects enable row level security;
+    grant select,insert,delete on storage.objects to authenticated,anon;
   `);
   await run("schema.sql");
   await db.exec(`insert into public.user_data (user_id,data) values ('${accountA}','{"workouts":[{"id":"legacy"}]}');`);
@@ -50,7 +57,22 @@ try {
   await run("release/products_access.sql");
   await db.exec("set role anon");
   await assert.rejects(db.query("select * from public.products"), { code: "42501" });
-  console.log("PASS: schema legacy, CAS, trwałe usunięcie, izolacja dwóch ról użytkowników, public.products.");
+  await db.exec("reset role");
+  await run("migrations/20261210194500_progress_photo_storage.sql");
+  await run("migrations/20261210195000_guard_legacy_relationships.sql");
+  const image = `${accountA}/2026-12-10/${accountA}.jpg`;
+  await signIn(accountA);
+  await db.query("insert into storage.objects(bucket_id,name) values ('pakiernia-progress',$1)",[image]);
+  assert.equal((await db.query("select * from storage.objects")).rows.length,1);
+  await signIn(accountB);
+  assert.equal((await db.query("select * from storage.objects")).rows.length,0);
+  assert.equal((await db.query("delete from storage.objects where name=$1 returning name",[image])).rows.length,0);
+  await assert.rejects(db.query("insert into storage.objects(bucket_id,name) values ('pakiernia-progress',$1)",[image]),{ code:"42501" });
+  await db.exec("reset role; set role anon; reset request.jwt.claim.sub");
+  assert.equal((await db.query("select * from storage.objects")).rows.length,0);
+  await signIn(accountA);
+  assert.equal((await db.query("delete from storage.objects where name=$1 returning name",[image])).rows.length,1);
+  console.log("PASS: dane legacy, rewizje, usunięcia, izolacja SQL dwóch kont i zdjęć, public.products, polityki relacji.");
 } finally {
   await db.close();
 }

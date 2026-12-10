@@ -59,16 +59,19 @@ function privatePath(photo, owner) {
 
 export async function saveProgressPhoto(owner, photo, blob) {
   const path = privatePath(photo, owner);
-  if (!owner) return devicePhoto("readwrite", store => store.put(blob,path));
+  if (!owner) {
+    const bytes = await blob.arrayBuffer();
+    return devicePhoto("readwrite", store => store.put(bytes,path));
+  }
   const { error } = await supabase.storage.from(bucket).upload(path,blob,{ contentType:"image/jpeg",upsert:false,cacheControl:"60" });
   if (error) throw new Error("Nie zapisano zdjęcia. Sprawdź połączenie oraz limit zdjęć i spróbuj ponownie.");
 }
 export async function openProgressPhoto(owner, photo) {
   const path = privatePath(photo, owner);
   if (!owner) {
-    const blob = await devicePhoto("readonly", store => store.get(path));
-    if (!blob) throw new Error("Brak lokalnego pliku zdjęcia.");
-    const url = URL.createObjectURL(blob);
+    const stored = await devicePhoto("readonly", store => store.get(path));
+    if (!stored) throw new Error("Brak lokalnego pliku zdjęcia.");
+    const url = URL.createObjectURL(stored instanceof Blob ? stored : new Blob([stored],{type:"image/jpeg"}));
     return { url, dispose: () => URL.revokeObjectURL(url) };
   }
   const { data,error } = await supabase.storage.from(bucket).createSignedUrl(path,90);

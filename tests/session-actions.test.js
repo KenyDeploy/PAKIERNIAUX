@@ -35,12 +35,13 @@ test('add and replace affect only the current session, reject duplicate exercise
   assert.throws(()=>replaceSessionExercise(session,0,library[2],targets),/Potwierdź/);
   assert.equal(JSON.stringify(session),source);
   const replaced=replaceSessionExercise(session,0,library[2],targets,true);
-  assert.equal(replaced.exercises[0].id,3);
-  assert.equal(replaced.exercises[0].sets.length,1);assert.equal(replaced.exercises[0].targetSets,2);
-  assert.equal(replaced.exercises[0].sets[0].weight,'');assert.equal(replaced.exercises[0].sets[0].reps,'9');assert.equal(replaced.exercises[0].sets[0].completed,false);
-  assert.equal(replaced.exercises[0].rest,0);
+  assert.equal(replaced.exercises[0],session.exercises[0]);
+  assert.equal(replaced.exercises[1].id,3);
+  assert.equal(replaced.exercises[1].sets.length,1);assert.equal(replaced.exercises[1].targetSets,2);
+  assert.equal(replaced.exercises[1].sets[0].weight,'');assert.equal(replaced.exercises[1].sets[0].reps,'9');assert.equal(replaced.exercises[1].sets[0].completed,false);
+  assert.equal(replaced.exercises[1].rest,0);
   assert.equal(replaced.id,session.id);assert.equal(replaced.startedAt,1000);
-  assert.deepEqual(replaced.plan.exercises,[3,2]);
+  assert.deepEqual(replaced.plan.exercises,[1,3,2]);
   assert.deepEqual(plan.exercises,[1,2]);
   const added=addSessionExercise(session,library[2],targets);
   assert.equal(added.index,2);assert.equal(added.exercises.length,3);

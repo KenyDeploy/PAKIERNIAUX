@@ -156,7 +156,7 @@ export default function App() {
   const [bodySetupOpen, setBodySetupOpen] = useState(false);
   const [bodySetupError, setBodySetupError] = useState("");
   const [themePreview, setThemePreview] = useState(null);
-  const { data, update, updateData, authUser, authLoading, cloudHydrated, syncStatus, syncConflict, resolveConflict, retrySync, signOut } = useTrainingData(defaultData);
+  const { data, update, updateData, authUser, authLoading, cloudHydrated, syncStatus, syncConflict, resolveConflict, conflictBackup, retrySync, signOut } = useTrainingData(defaultData);
   usePhotoRemovalQueue(authUser?.id,cloudHydrated ? data.progressPhotoDeletes : null,updateData);
   useEffect(() => { setBodySetupOpen(false); setBodySetupError(""); }, [authUser?.id]);
   useEffect(() => { setThemePreview(null); }, [tab, authUser?.id]);
@@ -227,6 +227,12 @@ export default function App() {
   const [clockNow, setClockNow] = useState(Date.now);
   const restSeconds = restRemainingSeconds(activeSession, clockNow);
   const elapsedWorkoutSeconds = workoutElapsedSeconds(activeSession, clockNow);
+  const idleSince = idleWorkoutSince(activeSession,clockNow);
+  useEffect(() => {
+    if (tab === "workout" && idleSince != null && !modal && !workoutPanel) {
+      setReviewMinutes(""); setFinishError(""); setModal("recover-time");
+    }
+  },[tab,idleSince,modal,workoutPanel]);
   const [planEditor, setPlanEditor] = useState(null);
   const availablePlans = plans.filter(plan => !plan.archived);
   const recentExercises = new Set(workouts.slice(0, 5).flatMap(workout => workout.exercises.map(item => item.id)));
@@ -666,7 +672,7 @@ export default function App() {
             <RewardsPanel rewards={premiumInsights(workouts,completedDays,measurements)} expanded/>
           </>
         )}
-        {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} syncConflict={syncConflict} onResolve={resolveConflict} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
+        {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} syncConflict={syncConflict} onResolve={resolveConflict} conflictBackup={conflictBackup} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
         {tab === "body" && <MeasurementsPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} owner={authUser?.id} />}
         </>}
       </main>
@@ -693,8 +699,8 @@ export default function App() {
       {workoutPanel === "history" && currentExercise && <ExerciseHistorySheet exercise={currentExercise} sessions={exerciseSessions} onClose={() => setWorkoutPanel(null)} onProgress={() => { setStatsExercise(String(currentExercise.id)); setStatsRange(3650); setWorkoutPanel(null); setTab("stats"); }} />}
       {workoutPanel === "notes" && currentExercise && <WorkoutNotes session={activeSession} exercise={currentExercise}
         libraryNote={data.exerciseNotes?.[currentExercise.id]} onPersist={updateData} onClose={() => setWorkoutPanel(null)}/>}
-      {(modal === "recover-time" || modal === "correct-time") && activeSession && <DialogSheet labelledBy="recover-training-title" onClose={() => setModal(null)}>
-        <header className="sheet-header"><h2 id="recover-training-title">{modal === "recover-time" ? "Wrócić do rozpoczętego treningu?" : "Popraw czas treningu"}</h2><IconButton label="Zamknij" onClick={() => setModal(null)}><X size={18}/></IconButton></header>
+      {(modal === "recover-time" || modal === "correct-time") && activeSession && <DialogSheet labelledBy="recover-training-title" onClose={() => {if (modal === "recover-time") setTab("home");setModal(null);}}>
+        <header className="sheet-header"><h2 id="recover-training-title">{modal === "recover-time" ? "Wrócić do rozpoczętego treningu?" : "Popraw czas treningu"}</h2><IconButton label="Zamknij" onClick={() => {if (modal === "recover-time") setTab("home");setModal(null);}}><X size={18}/></IconButton></header>
         <div className="sheet-body">
           <p>Dotychczasowy czas licznika {formatDuration(elapsedWorkoutSeconds)}.</p>
           <label>Czas w minutach<input min="0" max="360" type="number" step="1" value={reviewMinutes} onChange={event => setReviewMinutes(event.target.value)} /></label>

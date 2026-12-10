@@ -36,13 +36,15 @@ test('UI saves real sets, restores a draft, updates history, chart and body chan
     data=JSON.parse(localStorage.getItem('pakiernia.v2.local')).data;
     assert.equal(data.workouts.length,1);assert.equal(data.workouts[0].volume,180);
     assert.equal(data.activeSession,null);assert.match(container.textContent,/Dobra robota/);
-    await click('Postęp');assert.match(container.querySelector('.chart-value').textContent,/22,5/);
-    await click('Pomiary');
+    await click('Progres');assert.match(container.querySelector('.chart-panel').textContent,/22,5/);
+    await click('Sylwetka');
+    const metric = container.querySelector('[aria-label="Wybierz pomiar"]');
     for(const [date,biceps] of [['2026-10-22','37'],['2026-10-29','38']]) {
       await click('Dodaj pomiar');
       await input('input[name="date"]',date);await input('input[name="bicepsRight"]',biceps);
       await act(()=>container.querySelector('.measurement-form').dispatchEvent(new window.Event('submit',{bubbles:true,cancelable:true})));
     }
+    await act(()=>{metric.value='bicepsRight';metric.dispatchEvent(new window.Event('change',{bubbles:true}));});
     assert.match(container.querySelector('[data-testid="measurement-change"]').textContent,/\+1 cm względem poprzedniego zapisu/);
   } finally {if(root)await act(()=>root.unmount());await server.close();window.happyDOM.abort();}
 });

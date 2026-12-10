@@ -7,10 +7,10 @@ try {
   const page=await browser.newPage({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
   await page.goto(process.env.APP_URL || 'http://127.0.0.1:5173');
-  await page.locator('.bottom-nav').getByRole('button',{name:'Plany',exact:true}).click();
+  await page.locator('.bottom-nav').getByRole('button',{name:'Trening',exact:true}).click();
   await page.locator('.plan-card').first().getByRole('button',{name:'Rozpocznij',exact:true}).click();
   const snapshot=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('pakiernia.v2.local')).data);
-  const menu=async action=>{await page.getByRole('button',{name:'Opcje ćwiczenia',exact:true}).click();await page.getByRole('button',{name:action,exact:true}).click();};
+  const menu=async action=>{await page.getByRole('button',{name:'Opcje ćwiczenia',exact:true}).click();await page.getByRole('dialog',{name:'Opcje ćwiczenia'}).getByRole('button',{name:action,exact:true}).click();};
   const fillSet=async(weight,reps)=>{await page.getByLabel('Ciężar serii 1',{exact:true}).fill(weight);await page.getByLabel('Powtórzenia serii 1',{exact:true}).fill(reps);await page.getByRole('button',{name:'Zatwierdź serię 1',exact:true}).click();};
   const baseline=await snapshot();
   await fillSet('50','8');
@@ -22,11 +22,12 @@ try {
   await page.getByRole('button',{name:'Powiększ zdjęcie ćwiczenia'}).click();
   assert.ok(await page.getByRole('button',{name:'Zamknij zdjęcie'}).isVisible());
   await page.getByRole('button',{name:'Zamknij zdjęcie'}).click();
-  await page.getByRole('button',{name:'Następne',exact:true}).click();
+  await page.getByRole('button',{name:'Następne ćwiczenie',exact:true}).click();
   await fillSet('25','8');
+  await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('10');
   await page.getByLabel('Powtórzenia serii 2',{exact:true}).fill('5');
-  await menu('Dodaj ćwiczenie');
+  await menu('Dodaj inne ćwiczenie');
   await page.getByRole('button',{name:'Nogi',exact:true}).click();
   await page.getByLabel('Szukaj ćwiczenia do sesji').fill('Przysiad');
   assert.ok(await page.locator('.session-exercise-picker .exercise-photo-thumb').count()>0);
@@ -47,7 +48,7 @@ try {
   assert.equal(data.activeSession.exercises[4].id,3);assert.equal(data.activeSession.exercises[4].rest,0);
   assert.deepEqual(data.plans,baseline.plans);assert.deepEqual(data.exercises,baseline.exercises);
   await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();
-  assert.equal(await page.locator('.set-row').count(),3);
+  assert.equal((await snapshot()).activeSession.exercises[4].sets.length,2);
   await menu('Edytuj parametry');
   await page.getByLabel('Docelowe serie',{exact:true}).fill('4');
   await page.getByLabel('Docelowe powtórzenia',{exact:true}).fill('10');
@@ -59,15 +60,16 @@ try {
   assert.deepEqual((await snapshot()).activeSession,beforeFailedSave);
   await page.evaluate(()=>{Storage.prototype.setItem=window.__storageSet;delete window.__storageSet;});
   await page.getByRole('button',{name:'Zapisz parametry',exact:true}).click();
-  assert.equal(await page.locator('.set-row').count(),4);
-  assert.equal(await page.getByLabel('Powtórzenia serii 4',{exact:true}).inputValue(),'10');
+  assert.equal((await snapshot()).activeSession.exercises[4].sets.length,2);
+  assert.equal((await snapshot()).activeSession.exercises[4].reps,10);
+  await page.getByRole('button',{name:'Edytuj serię 1',exact:true}).click();
   await fillSet('40','6');
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('35');
   await page.getByLabel('Powtórzenia serii 2',{exact:true}).fill('5');
   const entered=(await snapshot()).activeSession.exercises[4].sets;
   await menu('Pomiń ćwiczenie');
   assert.ok(await page.locator('.session-skipped-banner').isVisible());
-  assert.ok(await page.getByLabel('Ciężar serii 1',{exact:true}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Edytuj serię 1',exact:true}).isDisabled());
   await page.reload();
   await page.getByRole('button',{name:'Wznów rozpoczęty trening'}).click();
   assert.ok(await page.locator('.session-skipped-banner').isVisible());
@@ -84,28 +86,29 @@ try {
   await menu('Zamień ćwiczenie');
   await page.getByLabel('Szukaj ćwiczenia do sesji').fill('Prostowanie ramion na wyciągu');
   await page.getByRole('button',{name:'Wybierz: Prostowanie ramion na wyciągu',exact:true}).click();
-  await page.getByLabel('Potwierdzam zamianę i usunięcie bieżących serii').check();
+  await page.getByLabel('Potwierdzam zamianę ćwiczenia').check();
   await page.getByRole('button',{name:'Zamień w treningu',exact:true}).click();
-  data=await snapshot();assert.equal(data.activeSession.exercises[4].id,6);
-  assert.ok(data.activeSession.exercises[4].sets.every(s=>s.weight===''&&!s.completed));
+  data=await snapshot();assert.equal(data.activeSession.exercises[4].id,3);
+  assert.deepEqual(data.activeSession.exercises[4].sets,entered);
+  assert.equal(data.activeSession.exercises[5].id,6);
+  assert.ok(data.activeSession.exercises[5].sets.every(s=>s.weight===''&&!s.completed));
   assert.deepEqual(data.plans,baseline.plans);
   await fillSet('999','8');
   await menu('Pomiń ćwiczenie');
   // Confirm filled rows at finish too: skipped exercise must still stay excluded.
   await page.getByRole('button',{name:'Czas treningu i opcje'}).click();
-  await page.getByRole('button',{name:'Zakończ trening',exact:true}).click();
+  await page.getByRole('dialog',{name:'Czas i przerwa'}).getByRole('button',{name:'Zakończ trening',exact:true}).click();
   assert.match(await page.locator('.finish-review').innerText(),/Pominięte ćwiczenia: 1/);
-  await page.getByRole('checkbox').check();
   await page.getByRole('button',{name:'Zapisz trening',exact:true}).click();
-  data=await snapshot();assert.equal(data.workouts.length,1);assert.equal(data.workouts[0].volume,650);
-  assert.deepEqual(data.workouts[0].exercises.map(e=>e.id),[1,2]);
+  data=await snapshot();assert.equal(data.workouts.length,1);assert.equal(data.workouts[0].volume,840);
+  assert.deepEqual(data.workouts[0].exercises.map(e=>e.id),[1,2,3]);
   assert.equal(data.activeSession,null);assert.deepEqual(data.plans,baseline.plans);
   await page.reload();assert.equal((await snapshot()).workouts.length,1);
   // Entirely skipped session has no results to save.
   await page.locator('.primary-cta').first().click();
-  for(let i=0;i<4;i++) { await menu('Pomiń ćwiczenie'); if(i<3)await page.getByRole('button',{name:'Następne',exact:true}).click(); }
+  for(let i=0;i<4;i++) { await menu('Pomiń ćwiczenie'); if(i<3)await page.getByRole('button',{name:'Następne ćwiczenie',exact:true}).click(); }
   await page.getByRole('button',{name:'Czas treningu i opcje'}).click();
-  await page.getByRole('button',{name:'Zakończ trening',exact:true}).click();
+  await page.getByRole('dialog',{name:'Czas i przerwa'}).getByRole('button',{name:'Zakończ trening',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Zapisz trening',exact:true}).count(),0);
   await page.getByRole('button',{name:'Odrzuć trening bez zapisu'}).click();
   assert.equal((await snapshot()).workouts.length,1);

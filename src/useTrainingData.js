@@ -10,6 +10,7 @@ const normalize = (data, defaults) => {
 };
 
 const cacheKey = id => `pakiernia.v2.${id || "local"}`;
+const recoveryKey = id => `pakiernia.sync-recovery.${id}`;
 function readCache(id) {
   try { return JSON.parse(localStorage.getItem(cacheKey(id)) || "null"); } catch { return null; }
 }
@@ -162,8 +163,11 @@ export function useTrainingData(defaults) {
       ? mergeSnapshots(pending.oldBase, latest.current, pending.remote, action).data
       : action === "remote" ? pending.remote : latest.current;
     const chosen = withHistory(merged, merged.workouts);
-    try { localStorage.setItem(cacheKey(owner.current), JSON.stringify({ data: chosen, pending: true,
-      base: pending.remote, serverRevision: pending.revision, recovery: { data: latest.current, remote: pending.remote } })); }
+    try {
+      localStorage.setItem(recoveryKey(owner.current), JSON.stringify({ device: latest.current, cloud: pending.remote }));
+      localStorage.setItem(cacheKey(owner.current), JSON.stringify({ data: chosen, pending: true,
+        base: pending.remote, serverRevision: pending.revision }));
+    }
     catch { setStatus("Brak miejsca na zapis rozstrzygnięcia."); return false; }
     conflict.current = null; setSyncConflict(null); base.current = pending.remote; serverRevision.current = pending.revision;
     latest.current = chosen; dirty.current = true; revision.current++; setData(chosen);
@@ -183,13 +187,22 @@ export function useTrainingData(defaults) {
     document.addEventListener("visibilitychange", hide);
     return () => { window.removeEventListener("online", save); document.removeEventListener("visibilitychange", hide); };
   }, [ready, flush, guarded]);
-  return { data, update, updateData, authUser: user, authLoading: loading, cloudHydrated: ready, syncStatus: status, syncConflict, resolveConflict,
+  const conflictBackup = () => {
+    if (!hydrated.current || !owner.current) return null;
+    if (conflict.current) return { device: latest.current, cloud: conflict.current.remote };
+    try { return JSON.parse(localStorage.getItem(recoveryKey(owner.current)) || "null"); }
+    catch { return null; }
+  };
+  return { data, update, updateData, authUser: user, authLoading: loading, cloudHydrated: ready, syncStatus: status, syncConflict, resolveConflict, conflictBackup,
     retrySync: () => ready ? flush().catch(() => {}) : setRetry(n => n + 1),
     signOut: async () => {
       try {
         await flush();
         if (guarded && (conflict.current || dirty.current)) throw new Error("Oczekujące zmiany");
-        if (guarded && owner.current) localStorage.removeItem(cacheKey(owner.current));
+        if (guarded && owner.current) {
+          localStorage.removeItem(cacheKey(owner.current));
+          localStorage.removeItem(recoveryKey(owner.current));
+        }
         await supabase.auth.signOut();
       } catch { setStatus("Najpierw zsynchronizuj dane przed wylogowaniem."); }
     } };
