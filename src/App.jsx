@@ -625,8 +625,8 @@ export default function App() {
               </small>
             </div>
             <label className="workout-session-picker">Ćwiczenia w sesji<select aria-label="Ćwiczenia w sesji" value={activeExerciseIndex} onChange={event=>setActiveExerciseIndex(Number(event.target.value))}>{activeSession.exercises.map((exercise,index)=><option key={exercise.id} value={index}>{index+1}. {exercise.name}{exercise.skipped?" · pominięte":exercise.sets.some(row=>row.completed)?" · są wykonane serie":""}</option>)}</select></label>
-            <div className="workout-quick-actions"><button type="button" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={16}/> Zamień</button><button type="button" disabled={currentExercise.skipped} onClick={() => setExerciseSkipped(true)}><SkipForward size={16}/> Pomiń</button><button type="button" onClick={() => setWorkoutPanel("exercise")}><Settings2 size={16}/> Opcje</button></div>
-            {skipOffer != null && <div className="workout-skip-offer" role="status"><span>Pominięto: {activeSession.exercises.find(e => e.id === skipOffer)?.name}. Wyniki są zachowane do cofnięcia.</span><button type="button" onClick={undoSkipped}>Cofnij</button>{currentExercise.id === skipOffer && activeExerciseIndex < activeSession.exercises.length - 1 && <button type="button" onClick={() => setActiveExerciseIndex(activeExerciseIndex + 1)}>Następne ćwiczenie</button>}</div>}
+            <div className="workout-quick-actions"><button type="button" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={16}/> Zamień</button><button type="button" disabled={currentExercise.skipped} onClick={() => setExerciseSkipped(true)}><SkipForward size={16}/> Pomiń</button></div>
+            {skipOffer != null && currentExercise.id !== skipOffer && <div className="workout-skip-offer" role="status"><span>Pominięto: {activeSession.exercises.find(e => e.id === skipOffer)?.name}.</span><button type="button" onClick={undoSkipped}>Cofnij</button></div>}
             {data.preferences?.exercisePhotoSize === "large" && <button type="button" className="p2-photo-button p2-photo-large" aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/></button>}
             <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><History size={21} /><span><small>{previousExercise ? `Ostatni trening · ${displayDate(previousExercise.date)}` : "Ostatni trening"}</small><b>{previousExercise ? `${seriesLabel(previousExercise.sets.length)} · ${previousExercise.sets.slice(0, 3).map(historySetLabel).join(" / ") + (previousExercise.sets.length > 3 ? " …" : "")}` : "Brak wyników — ustal punkt wyjściowy"}</b></span><ChevronRight size={20} /></button>
             <section className="workout-exercise current-exercise card">
@@ -643,7 +643,6 @@ export default function App() {
                     {String(currentExercise.rest % 60).padStart(2, "0")}
                   </small>
                 </div>
-                <IconButton label="Menu ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><span aria-hidden="true">•••</span></IconButton>
               </div>
               <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets}
                 onPersist={updateData} onConfirm={toggleSet} restModule={<CompactRest session={activeSession} seconds={restSeconds} onStart={startQuickRest} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} />} />
