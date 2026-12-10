@@ -49,7 +49,9 @@ import { PlanEditor } from "./PlanEditor";
 import { newPlanDraft } from "./formDrafts.js";
 import { ActiveSetEditor } from "./ActiveSetEditor";
 import { confirmSeries } from "./activeSeries.js";
-import { confirmationRow, navigateSession, seriesResultLabel, sessionTotals } from "./workoutSession.js";
+import { confirmationRow, navigateSession, seriesResultLabel, sessionProgress, sessionTotals } from "./workoutSession.js";
+import { WorkoutHistory } from "./WorkoutHistory.jsx";
+import { MAX_WORKOUT_SECONDS, withHistory } from "./workoutHistory.js";
 import "./WorkoutHistory.css";
 import { supabase } from "./supabase";
 import { catalog, starterExercises } from "./catalog";
@@ -68,7 +70,7 @@ import "./PremiumWorkout.css";
 import "./UXRefinement.css";
 import { WorkoutTimerSheet } from "./WorkoutTimerSheet";
 import { ExercisePhotoViewer } from "./ExercisePhotoViewer";
-import { workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest } from "./trainingClock.js";
+import { workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest, idleWorkoutSince, reviewWorkoutClock } from "./trainingClock.js";
 import { addSessionExercise, replaceSessionExercise, skipSessionExercise, removeSessionExercise, editSessionTargets, addSessionSet, confirmedSessionSetCount, discardStartedSession } from "./sessionActions.js";
 import { ExercisePhotoField } from "./ExercisePhotoField";
 
@@ -137,13 +139,12 @@ export default function App() {
   const [bodySetupOpen, setBodySetupOpen] = useState(false);
   const [bodySetupError, setBodySetupError] = useState("");
   const [themePreview, setThemePreview] = useState(null);
-  const { data, update, updateData, authUser, authLoading, cloudHydrated, syncStatus, retrySync, signOut } = useTrainingData(defaultData);
+  const { data, update, updateData, authUser, authLoading, cloudHydrated, syncStatus, syncConflict, resolveConflict, retrySync, signOut } = useTrainingData(defaultData);
   useEffect(() => { setBodySetupOpen(false); setBodySetupError(""); }, [authUser?.id]);
   useEffect(() => { setThemePreview(null); }, [tab, authUser?.id]);
   const { plans, exercises, measurements, workouts, completedDays, waterByDate, activeSession } = data;
   const setExercises = value => update("exercises", value);
   
-  const setCompletedDays = value => update("completedDays", value);
   useEffect(() => { setTab("home"); setModal(null); setWorkoutPanel(null); setSkipOffer(null); setPlanEditor(null); setExerciseEditor(null); setSummary(null); setNotice(""); setNewExercise({ name: "", category: "Klatka", equipment: "Hantle" }); setExerciseError(""); }, [authUser?.id]);
   const [notice, setNotice] = useState("");
   const [summary, setSummary] = useState(null);
@@ -168,6 +169,7 @@ export default function App() {
   const [workoutPanel, setWorkoutPanel] = useState(null);
   const [skipOffer, setSkipOffer] = useState(null);
   const [finishError, setFinishError] = useState("");
+  const [reviewMinutes, setReviewMinutes] = useState("");
   const [discardSessionId, setDiscardSessionId] = useState(null);
   const [exerciseError, setExerciseError] = useState("");
   const [photoBusy, setPhotoBusy] = useState(false);
@@ -190,7 +192,7 @@ export default function App() {
   const setActiveExerciseIndex = value => {
     try {return updateData(current=>{
       if(!current.activeSession || current.activeSession.id!==activeSession?.id)throw new Error("Sesja zmieniła się. Otwórz ją ponownie.");
-      return {...current,activeSession:navigateSession(current.activeSession,value)};
+      return {...current,activeSession:{...navigateSession(current.activeSession,value), lastActivityAt: Date.now()}};
     });}catch(cause){setNotice(cause.message);return false;}
   };
   const [clockNow, setClockNow] = useState(Date.now);
@@ -210,10 +212,14 @@ export default function App() {
     [exercises, query, category, equipment],
   );
   const openWorkout = (plan = activePlan) => {
-    if (activeSession) { setTab("workout"); return; }
+    if (activeSession) {
+      setTab("workout");
+      if (idleWorkoutSince(activeSession) != null) { setReviewMinutes(""); setFinishError(""); setModal("recover-time"); }
+      return;
+    }
     const session = createSession(plan, exercises, workouts);
     if (!session) { setNotice("Dodaj ćwiczenia do planu przed rozpoczęciem."); setTab("plans"); return; }
-    update("activeSession", session);
+    if (!updateData(current => ({ ...current, activeSession: current.activeSession || session }))) return;
     setClockNow(Date.now()); setSummary(null); setSkipOffer(null); setNotice(""); setTab("workout");
   };
   const currentExercise = activeSession?.exercises[activeExerciseIndex];
@@ -225,7 +231,7 @@ export default function App() {
     try {
       return updateData(current => {
         if (!current.activeSession || current.activeSession.id !== activeSession?.id || current.activeSession.exercises[activeExerciseIndex]?.id !== currentExercise?.id) throw new Error("Sesja zmieniła się. Otwórz ponownie opcje ćwiczenia.");
-        return { ...current, activeSession: transform(current.activeSession) };
+        return { ...current, activeSession: { ...transform(current.activeSession), lastActivityAt: Date.now() } };
       });
     } catch (cause) { setNotice(cause.message); return false; }
   };
@@ -317,15 +323,17 @@ export default function App() {
     if (workouts.some(w => dateKey(w.completedAt) === key)) {
       setNotice("Ten dzień zawiera zapisany trening z seriami. Zmiana kalendarza nie usuwa historii treningów."); return;
     }
-    setCompletedDays(current => current.includes(key) ? current.filter(item => item !== key) : [...current, key]);
+    updateData(current => withHistory(current, current.workouts, current.manualCompletedDays.includes(key)
+      ? current.manualCompletedDays.filter(item => item !== key) : [...current.manualCompletedDays, key]));
   };
   const finishWorkout = () => {
     const session = activeSession;
     const result = session && completeSession(session);
     if (!result) { setNotice("Zatwierdź przynajmniej jedną serię przed zakończeniem."); return; }
-    const saved = updateData(current => ({ ...current,
-      workouts: current.workouts.some(w => w.id === result.id) ? current.workouts : [result, ...current.workouts],
-      completedDays: [...new Set([...current.completedDays, dateKey(result.completedAt)])], activeSession: null }));
+    if (result.durationSeconds > MAX_WORKOUT_SECONDS) result.durationStatus = "review";
+    const saved = updateData(current => current.activeSession?.id !== result.id ? current : ({
+      ...withHistory(current, current.workouts.some(w => w.id === result.id) ? current.workouts : [result, ...current.workouts]),
+      activeSession: null }));
     if (!saved) { setFinishError("Nie udało się zapisać. Trening pozostaje otwarty — zwolnij miejsce i spróbuj ponownie."); return; }
     setModal(null); setSummary(result); setTab("history"); setNotice("");
   };
@@ -349,8 +357,9 @@ export default function App() {
   const calendarLeadingDays = (new Date(calendarNow.getFullYear(), calendarNow.getMonth(), 1).getDay() + 6) % 7;
   const calendarDays = [...Array(calendarLeadingDays).fill(null), ...Array.from({ length: new Date(calendarNow.getFullYear(), calendarNow.getMonth() + 1, 0).getDate() }, (_, i) => i + 1)];
   const calendarKey = day => dateKey(new Date(calendarNow.getFullYear(), calendarNow.getMonth(), day));
-  const { dates: trainingDates, manualDays, count: trainingCount } = trainingAttendance(workouts, completedDays);
+  const { dates: trainingDates } = trainingAttendance(workouts, completedDays);
   const totals = sessionTotals(activeSession);
+  const workoutProgress = sessionProgress(activeSession);
   const completedSetCount = totals.sets;
   const filledSetCount = totals.sets + totals.drafts;
   const last7 = workouts.filter(w => w.completedAt >= Date.now() - 7 * 86400000);
@@ -358,9 +367,6 @@ export default function App() {
   const last7Volume = last7.reduce((sum, w) => sum + w.volume, 0);
   const priorVolume = prior7.reduce((sum, w) => sum + w.volume, 0);
   const weekChange = priorVolume > 0 ? `${displayNumber((last7Volume / priorVolume - 1) * 100)}% vs poprzednie 7 dni` : "Brak poprzedniego okresu do porównania";
-  const history = [...workouts.map(w => ({ ...w, day: dateKey(w.completedAt), date: displayDate(w.completedAt), duration: `${Math.floor(w.durationSeconds / 60)} min`, name: planName(w.plan.name), volume: `${displayNumber(w.volume)} kg`, exercises: `${w.exercises.length} ćwiczeń` })),
-    ...manualDays.map(day => ({ id: `manual-${day}`, day, date: displayDate(day), name: "Trening oznaczony ręcznie", manual: true }))].sort((a,b) => b.day.localeCompare(a.day) || (b.completedAt || 0) - (a.completedAt || 0));
-  const monthVolume = workouts.filter(w => dateKey(w.completedAt).slice(0,7) === today.slice(0,7)).reduce((sum,w) => sum + w.volume, 0);
   const records = [...new Map(workouts.flatMap(w => w.exercises.filter(e => recordedWeights(e).length).map(e => [e.id, { id: e.id, name: e.name }]))).values()].map(e => ({ ...e, weight: Math.max(...workouts.flatMap(w => w.exercises.filter(x => x.id === e.id).flatMap(recordedWeights))) }));
   const chartExerciseId = statsExercise || String(records[0]?.id || "");
   const strengthPoints = exerciseChartPoints(exerciseHistory(workouts,records.find(e=>String(e.id)===chartExerciseId)?.id)).filter(p=>p.time<=Date.now() && (statsRange===3650 || p.time>=Date.now()-statsRange*86400000));
@@ -392,7 +398,7 @@ export default function App() {
         <div className="sync-status" role="status">{syncStatus}{supabase && <button type="button" onClick={retrySync}>Synchronizuj</button>}</div>
         {supabase && !cloudHydrated && <section className="card"><p>Nie wczytano danych konta. Ponów połączenie przyciskiem powyżej.</p></section>}
         {notice && <div className="notice" role="status">{notice}<button type="button" aria-label="Zamknij komunikat" onClick={() => setNotice("")}>×</button></div>}
-        {cloudHydrated && activeSession && tab !== "workout" && tab !== "home" && <button className="secondary-cta" onClick={() => setTab("workout")}>Wznów rozpoczęty trening <ArrowRight size={16} /></button>}
+        {cloudHydrated && activeSession && tab !== "workout" && tab !== "home" && <button className="secondary-cta" onClick={() => openWorkout()}>Wznów rozpoczęty trening <ArrowRight size={16} /></button>}
         {(!supabase || cloudHydrated) && <>
 
         {tab === "home" && <HomeDashboard plans={plans} selectedPlanId={selectedPlanId} activeSession={activeSession} workouts={workouts} completedDays={completedDays} measurements={measurements}
@@ -532,21 +538,20 @@ export default function App() {
               <div className="workout-heading">
                 <span className="eyebrow">
                   ĆWICZENIE {activeExerciseIndex + 1} /{" "}
-                  {activeSession.exercises.length} · {Math.round((activeExerciseIndex + 1) / activeSession.exercises.length * 100)}%
+                  {activeSession.exercises.length}
                 </span>
                 <h1>{currentExercise.name}</h1>
                 <small>{currentExercise.category}</small>
               </div>
             </div>
-            <div className="workout-progress" role="progressbar" aria-label="Pozycja ćwiczenia w treningu" aria-valuemin={0} aria-valuemax={activeSession.exercises.length} aria-valuenow={activeExerciseIndex + 1}>
+            <div className="workout-progress" role="progressbar" aria-label="Wykonane serie względem celu" aria-valuemin={0} aria-valuemax={workoutProgress.target} aria-valuenow={workoutProgress.sets}>
               <span
                 style={{
-                  width: `${((activeExerciseIndex + 1) / activeSession.exercises.length) * 100}%`,
+                  width: `${workoutProgress.percent}%`,
                 }}
               />
               <small>
-                {activeExerciseIndex + 1} z {activeSession.exercises.length}{" "}
-                ćwiczeń
+                {workoutProgress.sets} z {workoutProgress.target} serii
               </small>
             </div>
             <label className="workout-session-picker">Ćwiczenia w sesji<select aria-label="Ćwiczenia w sesji" value={activeExerciseIndex} onChange={event=>setActiveExerciseIndex(Number(event.target.value))}>{activeSession.exercises.map((exercise,index)=><option key={exercise.id} value={index}>{index+1}. {exercise.name}{exercise.skipped?" · pominięte":exercise.sets.some(row=>row.completed)?" · są wykonane serie":""}</option>)}</select></label>
@@ -578,50 +583,7 @@ export default function App() {
 
           </div>
         )}
-        {tab === "history" && (
-          <>
-            <div className="page-heading">
-              <span className="eyebrow">DANE, KTÓRE MOTYWUJĄ</span>
-              <h1>Historia</h1>
-              <p>Każda sesja buduje obraz Twojego progresu.</p>
-            </div>
-            <div className="history-summary">
-              <div>
-                <span className="eyebrow">TRENINGI</span>
-                <b data-testid="history-training-count">{trainingCount}</b>
-                <small>łącznie, w tym {manualDays.length} ręcznie</small>
-              </div>
-              <div>
-                <span className="eyebrow">OBJĘTOŚĆ</span>
-                <b>{displayNumber(monthVolume)}</b>
-                <small>kg w tym miesiącu</small>
-              </div>
-              <div>
-                <span className="eyebrow">ŚREDNIA</span>
-                <b>{workouts.length ? `${Math.round(workouts.reduce((sum, w) => sum + w.durationSeconds, 0) / workouts.length / 60)} min` : "—"}</b>
-                <small>tylko sesje z pomiarem czasu</small>
-              </div>
-            </div>
-            <p className="history-data-note">Ręczne wpisy z kalendarza liczą się jako odbyte treningi. Czas, serie i objętość obliczamy tylko z sesji, w których zapisano te dane.</p>
-            {summary && <section className="card workout-summary"><span className="eyebrow">TRENING ZAPISANY</span><h2>Dobra robota!</h2><p>{displayNumber(sessionTotals(summary).volume)} kg · {sessionTotals(summary).sets} serii · {sessionTotals(summary).reps} powtórzeń · {Math.floor(summary.durationSeconds / 60)} min</p><button type="button" className="back-link" onClick={() => setSummary(null)}>Zamknij podsumowanie</button></section>}
-            {!history.length && <div className="empty-state">Ukończ pierwszy trening, aby zobaczyć prawdziwe wyniki.</div>}
-            <div className="history-list">
-              {history.map((item) => (
-                <article className="history-row" key={item.id}>
-                  <time className="history-entry-date" dateTime={item.day}>{item.date}</time>
-                  <div className="history-entry-content">
-                    <h2>{item.name}</h2>
-                    {item.manual ? <p>Wpis z kalendarza · bez danych o seriach, czasie i objętości</p> : <p>
-                      {item.exercises} <span>·</span> {item.duration}
-                    </p>}
-                  </div>
-                  {!item.manual && <><strong className="history-entry-volume">{item.volume}</strong>
-                  <details className="session-details"><summary>Serie</summary>{item.exercises && workouts.find(w => w.id === item.id)?.exercises.map(e => <div key={e.id}><b>{e.name}</b><p>{e.sets.map(s => `${s.weight} kg × ${s.reps}`).join(" · ")}</p></div>)}</details></>}
-                </article>
-              ))}
-            </div>
-          </>
-        )}
+        {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} summaryTotals={sessionTotals(summary)} today={today} />}
         {tab === "stats" && (
           <>
             <div className="page-heading">
@@ -639,7 +601,7 @@ export default function App() {
             <RewardsPanel rewards={premiumInsights(workouts,completedDays,measurements)} expanded/>
           </>
         )}
-        {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
+        {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} syncConflict={syncConflict} onResolve={resolveConflict} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
         {tab === "body" && <MeasurementsPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} />}
         </>}
       </main>
@@ -663,6 +625,26 @@ export default function App() {
         onRest={seconds => { const now = Date.now(); const saved = changeSession(session => ({ ...startSessionRest(session, seconds, currentExercise?.name || "Przerwa ręczna", now), manualRestSeconds: seconds })); if (saved) setClockNow(now); return saved; }}
         onRestAction={changeRest} onFinish={() => { setWorkoutPanel(null); openFinishReview(); }} />}
       {workoutPanel === "history" && currentExercise && <ExerciseHistorySheet exercise={currentExercise} sessions={exerciseSessions} onClose={() => setWorkoutPanel(null)} onProgress={() => { setStatsExercise(String(currentExercise.id)); setStatsRange(3650); setWorkoutPanel(null); setTab("stats"); }} />}
+      {(modal === "recover-time" || modal === "correct-time") && activeSession && <DialogSheet labelledBy="recover-training-title" onClose={() => setModal(null)}>
+        <header className="sheet-header"><h2 id="recover-training-title">{modal === "recover-time" ? "Wrócić do rozpoczętego treningu?" : "Popraw czas treningu"}</h2><IconButton label="Zamknij" onClick={() => setModal(null)}><X size={18}/></IconButton></header>
+        <div className="sheet-body">
+          <p>Dotychczasowy czas licznika {formatDuration(elapsedWorkoutSeconds)}.</p>
+          <label>Czas w minutach<input min="0" max="360" type="number" step="1" value={reviewMinutes} onChange={event => setReviewMinutes(event.target.value)} /></label>
+          {finishError && <p role="alert" className="form-error">{finishError}</p>}
+        </div>
+        <footer className="sheet-footer">
+          <button type="button" className="primary-cta" disabled={reviewMinutes === ""} onClick={() => {
+            try {
+              const now = Date.now();
+              if (changeSession(session => reviewWorkoutClock(session, { now, minutes: reviewMinutes }))) { setClockNow(now); setModal(modal === "correct-time" ? "finish" : null); }
+            } catch (error) { setFinishError(error.message); }
+          }}>Zapisz poprawiony czas</button>
+          {modal === "recover-time" && <>
+            <button type="button" onClick={() => { if (changeSession(session => reviewWorkoutClock(session))) setModal(null); }}>Wznów z dotychczasowym czasem</button>
+            <button type="button" onClick={() => { setDiscardSessionId(activeSession.id); setModal("discard"); }}>Odrzuć sesję</button>
+          </>}
+        </footer>
+      </DialogSheet>}
       {["add", "replace", "parameters"].includes(workoutPanel) && activeSession && (currentExercise || workoutPanel === "add") && <SessionExerciseEditor
         key={workoutPanel + activeSession.id + (currentExercise?.id ?? "empty")} mode={workoutPanel} session={activeSession} exercise={currentExercise || { name: "", sets: [], reps: 10, rest: 90 }} exercises={exercises}
         onClose={() => setWorkoutPanel(null)} onApply={(selected, values, confirmed) => changeSession(session =>
@@ -676,6 +658,8 @@ export default function App() {
         <header className="sheet-header"><h2 id="finish-title">Zakończyć trening?</h2><IconButton label="Wróć do treningu" onClick={() => setModal(null)}><X size={18} /></IconButton></header>
         <div className="sheet-body">
           <div className="finish-counts"><div><b data-testid="finish-set-count">{totals.sets}</b><span>zatwierdzonych serii</span></div><div><b data-testid="finish-rep-count">{totals.reps}</b><span>powtórzeń</span></div><div><b data-testid="finish-volume">{displayNumber(totals.volume)} kg</b><span>objętość obciążenia</span></div></div>
+          {elapsedWorkoutSeconds > MAX_WORKOUT_SECONDS && <div className="sheet-hint"><p>Czas do weryfikacji. Zapisany czas nie wejdzie do średniej do chwili korekty.</p>
+            <button type="button" onClick={() => { setReviewMinutes(""); setFinishError(""); setModal("correct-time"); }}>Popraw czas</button></div>}
           {activeSession.exercises.some(e => e.skipped) && <p className="sheet-hint">Pominięte ćwiczenia: {activeSession.exercises.filter(e => e.skipped).length}. Ich serie nie będą zapisane w wyniku.</p>}
           {totals.drafts > 0 && <p className="sheet-hint">Niezatwierdzone serie: {totals.drafts}. Nie będą zapisane. Wróć do treningu, aby je zatwierdzić.</p>}
           {filledSetCount === 0 && <p className="sheet-hint">Brak serii do zapisania. Możesz wrócić do ćwiczeń albo odrzucić sesję.</p>}

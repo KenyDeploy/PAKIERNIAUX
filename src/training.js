@@ -14,7 +14,7 @@ export function trainingAttendance(workouts, completedDays) {
 }
 export const volume = rows => rows.reduce((sum, row) => sum + (row.completed ? number(row.weight) * number(row.reps) : 0), 0);
 export function lastExercise(workouts, id) {
-  return [...workouts].sort((a, b) => b.startedAt - a.startedAt)
+  return [...workouts].sort((a, b) => new Date(b.completedAt || b.startedAt) - new Date(a.completedAt || a.startedAt))
     .flatMap(workout => workout.exercises.filter(e => e.id === id).map(e => ({ ...e, date: workout.completedAt })))
     .find(e => e.sets.some(s => s.completed));
 }
@@ -23,7 +23,7 @@ export function createSession(plan, exercises, workouts, now = Date.now()) {
   if (!selected.length) return null;
   return {
     id: crypto.randomUUID(), plan: { ...plan, exercises: selected.map(e => e.id) },
-    startedAt: now, index: 0,
+    startedAt: now, lastActivityAt: now, index: 0,
     exercises: selected.map(exercise => {
       const last = lastExercise(workouts, exercise.id)?.sets.filter(s => s.completed) || [];
       const target = plan.targets?.[exercise.id] || exercise;

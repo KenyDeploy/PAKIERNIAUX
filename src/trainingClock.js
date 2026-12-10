@@ -3,7 +3,27 @@ export const formatClock = seconds => `${String(Math.floor(seconds / 60)).padSta
 export function workoutElapsedSeconds(session, now = Date.now()) {
   if (!session) return 0;
   const end = session.pausedAt ?? now;
-  return Math.max(0, Math.floor((end - session.startedAt - (session.pausedDurationMs || 0)) / 1000));
+  const elapsed = Math.floor((end - session.startedAt - (session.pausedDurationMs || 0)) / 1000);
+  return Number.isFinite(elapsed) ? Math.max(0, elapsed) : 0;
+}
+
+export const idleWorkoutSince = (session, now = Date.now()) => {
+  if (!session || session.pausedAt != null) return null;
+  const last = Math.max(session.lastActivityAt || session.startedAt, session.clockReviewedAt || 0);
+  return now - last >= 3 * 60 * 60 * 1000 ? last : null;
+};
+
+export function reviewWorkoutClock(session, { now = Date.now(), excludeSince, minutes } = {}) {
+  if (minutes !== undefined) {
+    const seconds = Number(minutes) * 60;
+    if (!String(minutes).trim() || !Number.isInteger(seconds) || seconds < 0 || seconds > 21600) {
+      throw new Error("Podaj poprawny czas od 0 do 360 minut.");
+    }
+    return { ...session, startedAt: (session.pausedAt ?? now) - seconds * 1000, pausedDurationMs: 0,
+      clockReviewedAt: now, lastActivityAt: now, durationStatus: "verified" };
+  }
+  return { ...session, clockReviewedAt: now, lastActivityAt: now,
+    pausedDurationMs: (session.pausedDurationMs || 0) + (excludeSince == null ? 0 : Math.max(0, now - excludeSince)) };
 }
 
 export function pauseWorkoutClock(session, now = Date.now()) {

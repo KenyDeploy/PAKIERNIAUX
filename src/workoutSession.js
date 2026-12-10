@@ -21,6 +21,17 @@ export function sessionTotals(session) {
  }
  return totals;
 }
+export function sessionProgress(session) {
+ let sets = 0, target = 0, finished = 0;
+ for (const exercise of session?.exercises || []) {
+  const goal = Math.max(1, Number(exercise.targetSets || exercise.setsGoal || 1));
+  const count = exercise.skipped ? 0 : (exercise.sets || []).filter(row => row.completed && !row.skipped && validSet(row)).length;
+  if (count >= goal) finished++;
+  sets += Math.min(count, goal);
+  target += goal;
+ }
+ return { sets, target, finished, percent: target ? Math.round(100 * sets / target) : 0 };
+}
 export function navigateSession(session,index) {
  const next=typeof index==="function"?index(Number.isInteger(session.index)?session.index:0):index;
  if(!Number.isInteger(next)||next<0||next>=session.exercises.length)throw new Error("Nie znaleziono ćwiczenia w tej sesji.");
