@@ -27,23 +27,29 @@ function rebuild(session, exercises, index = session.index) {
   return { ...session, exercises, index, plan: { ...session.plan, exercises: exercises.map(e => e.id) } };
 }
 
-function freshExercise(session, exercise, values) {
+function freshExercise(session, exercise, values, workouts = []) {
   const targets = sessionTargets(values);
-  const entry = createSession({ ...session.plan, exercises: [exercise.id], targets: { [exercise.id]: targets } }, [exercise], []).exercises[0];
+  const entry = createSession({ ...session.plan, exercises: [exercise.id], targets: { [exercise.id]: targets } }, [exercise], workouts).exercises[0];
   return { ...entry, targetSets: targets.sets, skipped: false };
 }
 
-export function addSessionExercise(session, exercise, values) {
+export function addSessionExercise(session, exercise, values, workouts) {
   if (session.exercises.some(e => e.id === exercise.id)) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz je z menu lub dodaj kolejną serię.");
-  return rebuild(session, [...session.exercises, freshExercise(session, exercise, values)], session.exercises.length);
+  return rebuild(session, [...session.exercises, freshExercise(session, exercise, values, workouts)], session.exercises.length);
 }
 
-export function replaceSessionExercise(session, index, exercise, values, confirmed = false) {
+export function replaceSessionExercise(session, index, exercise, values, confirmed = false, workouts) {
   const current = session.exercises[index];
   if (!current) throw new Error("Nie znaleziono ćwiczenia w rozpoczętym treningu.");
   if (session.exercises.some(e => e.id === exercise.id)) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz inne.");
-  if (hasSessionSets(current) && !confirmed) throw new Error("Potwierdź zamianę i usunięcie bieżących serii.");
-  return rebuild(session, session.exercises.map((e, i) => i === index ? freshExercise(session, exercise, values) : e), index);
+  if (hasSessionSets(current) && !confirmed) throw new Error("Potwierdź zamianę ćwiczenia.");
+  const replacement = { ...freshExercise(session, exercise, values, workouts), swapFrom: current.name };
+  if (current.sets.some(row => row.completed)) {
+    const exercises = [...session.exercises];
+    exercises.splice(index + 1, 0, replacement);
+    return rebuild(session, exercises, index + 1);
+  }
+  return rebuild(session, session.exercises.map((e, i) => i === index ? replacement : e), index);
 }
 
 export function skipSessionExercise(session, index, skipped) {
@@ -71,8 +77,8 @@ export function editSessionTargets(session, index, values) {
   } : e) };
 }
 
-export function addSessionSet(session, index) {
+export function addSessionSet(session, index, previous) {
   const exercise = session.exercises[index];
   if (!exercise || exercise.skipped) throw new Error("Cofnij pominięcie ćwiczenia, aby dodać serię.");
-  return { ...session, exercises: session.exercises.map((e, i) => i === index ? appendSeries(e) : e) };
+  return { ...session, exercises: session.exercises.map((e, i) => i === index ? appendSeries(e, previous) : e) };
 }

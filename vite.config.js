@@ -29,5 +29,11 @@ self.addEventListener("fetch", event => {
     },
   };
 }
-export default defineConfig({ plugins:[react(), offlineShell()] });
+export default defineConfig({
+  plugins:[react(), offlineShell()],
+  ...(process.env.VERCEL_ENV === "preview" ? { define:{
+    "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(""),
+    "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(""),
+  }} : {}),
+});
 

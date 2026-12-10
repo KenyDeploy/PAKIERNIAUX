@@ -28,8 +28,9 @@ export function createSession(plan, exercises, workouts, now = Date.now()) {
       const last = lastExercise(workouts, exercise.id)?.sets.filter(s => s.completed) || [];
       const target = plan.targets?.[exercise.id] || exercise;
       return { ...exercise, targetSets: target.sets || 3, reps: target.reps, rest: target.rest ?? 90,
+        ...(target.repsMax ? { repsMax: target.repsMax } : {}),
         sets: [{ id: crypto.randomUUID(), weight: String(last[0]?.weight ?? ""),
-          reps: String(last[0]?.reps ?? target.reps ?? 10), repsSuggested: !last[0], completed: false }] };
+          reps: String(last[0]?.reps ?? target.reps ?? 10), ...(last[0] ? { weightSuggested: true } : {}), repsSuggested: true, completed: false }] };
     }),
   };
 }
@@ -41,6 +42,7 @@ export function completeSession(session, now = Date.now()) {
   }).filter(e => e.sets.length);
   if (!exercises.length) return null;
   return { ...session, exercises, completedAt: now,
+    skippedExercises: session.exercises.filter(exercise => exercise.skipped).map(({ id, name }) => ({ id, name })),
     durationSeconds: workoutElapsedSeconds(session, now),
     volume: exercises.reduce((sum, e) => sum + volume(e.sets), 0) };
 }
@@ -66,7 +68,7 @@ export function normalizeData(saved = {}, defaults) {
   const data = { ...defaults, ...saved, schemaVersion: 2 };
   // Only a genuinely empty snapshot is new. Never force setup on legacy accounts.
   if (Object.keys(saved).length === 0) data.bodySetup = { status: "pending" };
-  for (const key of ["plans", "exercises", "measurements", "workouts", "completedDays"]) {
+  for (const key of ["plans", "exercises", "measurements", "workouts", "completedDays", "mealEntries", "mealFavourites", "progressPhotos", "progressPhotoDeletes"]) {
     if (!Array.isArray(data[key])) data[key] = defaults[key] || [];
   }
   data.plans = data.plans.filter(Boolean).map(p => ({ ...p, exercises: Array.isArray(p.exercises) ? p.exercises : [] }));

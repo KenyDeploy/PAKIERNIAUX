@@ -8,7 +8,7 @@ export function formSignature(value) {
 export const formChanged = (initial, draft) => formSignature(initial) !== formSignature(draft);
 
 export function planFormValues(plan, exercises) {
-  return { name: plan.name ?? "", days: plan.days ?? "", exercises: plan.exercises,
+  return { name: plan.name ?? "", days: plan.days ?? "", duration: plan.duration ?? "", rotation: plan.rotation ?? "", exercises: plan.exercises,
     targets: Object.fromEntries(plan.exercises.map(id => {
       const exercise = exercises.find(item => item.id === id);
       return [id, Object.fromEntries([["sets",3],["reps",10],["rest",90]].map(([key,fallback]) => [key, plan.targets?.[id]?.[key] ?? exercise?.[key] ?? fallback]))];
@@ -22,7 +22,7 @@ export function newPlanDraft(plans, exercises, now = Date.now()) {
 }
 
 export function savePlanDraft(data, draft, expected) {
-  const plan = { ...draft, name: draft.name || expected?.name || "Nowy plan", days: draft.days || "Do ustawienia", targets: draft.targets || {} };
+  const plan = { ...draft, name: String(draft.name || "").trim() || expected?.name || "Nowy plan", days: draft.days || "", targets: draft.targets || {} };
   const index = data.plans.findIndex(item => item.id === draft.id);
   if (expected == null) {
     if (index >= 0) {

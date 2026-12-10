@@ -4,12 +4,12 @@ import { DraftDialogSheet } from "./DraftDialogSheet";
 import { formChanged } from "./formDrafts.js";
 import { bodyMetrics, legacyBodyMetrics, saveBodyMeasurement } from "./bodyMeasurements.js";
 
-export function BodyMeasurementEditor({ row, reference, today, onPersist, onClose, onSaved }) {
+export function BodyMeasurementEditor({ row, reference, today, onPersist, onClose, onSaved, weightOnly = false }) {
   const [initial] = useState(() => ({ ...Object.fromEntries(bodyMetrics.map(metric => [metric.key, ""])), ...row, date: row?.date || today, note: row?.note || "" }));
   const [draft, setDraft] = useState(initial);
   const committed = useRef(false);
   const [error, setError] = useState("");
-  const fields = [...bodyMetrics, ...legacyBodyMetrics.filter(metric => row && metric.key in row)];
+  const fields = weightOnly ? bodyMetrics.filter(metric => metric.key === "weight") : [...bodyMetrics, ...legacyBodyMetrics.filter(metric => row && metric.key in row)];
   const submit = event => {
     event.preventDefault();
     if (committed.current) return;
@@ -17,7 +17,7 @@ export function BodyMeasurementEditor({ row, reference, today, onPersist, onClos
     catch (cause) { setError(cause.message); }
   };
   return <DraftDialogSheet dirty={formChanged(initial,draft)} labelledBy="body-measurement-title" onClose={onClose} onSubmit={submit} className="body-editor-sheet measurement-form">{requestClose => <>
-    <header className="sheet-header"><h2 id="body-measurement-title">{reference ? "Edytuj pomiar" : "Dodaj pomiar"}</h2><button type="button" className="icon-button" aria-label="Zamknij pomiar" onClick={requestClose}><X size={20} /></button></header>
+    <header className="sheet-header"><h2 id="body-measurement-title">{weightOnly ? "Zapisz wagę" : reference ? "Edytuj pomiar" : "Dodaj pomiar"}</h2><button type="button" className="icon-button" aria-label="Zamknij pomiar" onClick={requestClose}><X size={20} /></button></header>
     <div className="sheet-body">
       <p className="body-hint">Wpisz tylko zmierzone wartości. Puste pola pozostają brakującymi danymi. Lewa i prawa strona to strony Twojego ciała.</p>
       <label>Data pomiaru<input type="date" name="date" required max={today} value={draft.date} onChange={e => setDraft(current => ({ ...current, date: e.target.value }))} /></label>

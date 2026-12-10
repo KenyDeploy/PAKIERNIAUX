@@ -1,0 +1,124 @@
+.app-shell.pakiernia2 {
+  --bg: #101216;
+  --surface: #1b1e24;
+  --surface2: #252a32;
+  --line: #333a45;
+  --muted: #aab4c2;
+  --text: #f3f5f8;
+  --on-accent: #11161d;
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  --accent-border: color-mix(in srgb, var(--accent) 45%, var(--line));
+  --accent-glow: transparent;
+  --radius: 15px;
+  max-width: 470px;
+  color: var(--text);
+  background: var(--bg);
+}
+.pakiernia2, .pakiernia2 :where(button, input, select, textarea) { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+.app-shell.pakiernia2 :where(button, input, select, textarea, summary):focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+.app-shell.pakiernia2 .topbar { gap: 8px; height: auto; min-height: calc(60px + env(safe-area-inset-top)); padding: calc(8px + env(safe-area-inset-top)) 14px 8px; background: var(--bg); border-color: var(--line); }
+.app-shell.pakiernia2 .brand-mark { width: 35px; height: 35px; box-shadow: none; transform: none; }
+.app-shell.pakiernia2 .content { gap: 11px; padding-inline: max(14px, env(safe-area-inset-left)); }
+.app-shell.pakiernia2 .top-actions { gap: 6px; align-items: center; }
+.pakiernia2 .icon-button { min-width: 44px; min-height: 44px; flex-shrink: 0; }
+.pakiernia2 .p2-sync { display: flex; align-items: center; background: none; gap: 6px; border: 0; color: var(--muted); min-height: 44px; font-size: 11px; }
+.pakiernia2 .status-dot { box-shadow: none; }
+.app-shell.pakiernia2 .bottom-nav {
+  width: min(100%, 470px); left: 50%; right: auto; transform: translateX(-50%);
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
+  background: var(--bg); border-color: var(--line);
+}
+.app-shell.pakiernia2 .bottom-nav button { min-height: 51px; padding: 4px; font-size: 11px; min-width: 0; border-radius: 10px; }
+.app-shell.pakiernia2 .bottom-nav button.active { background: var(--accent-soft); color: var(--accent); }
+.app-shell.pakiernia2 :is(.card, .plan-card, .exercise-row, .history-row, .dashboard-week, .dashboard-metric, .dashboard-progress-card) {
+  background: var(--surface); border-color: var(--line); border-radius: var(--radius);
+}
+.app-shell.pakiernia2 .dashboard-plan { border-color: var(--accent-border); }
+.app-shell.pakiernia2 .primary-cta { min-height: 46px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-weight: 720; box-shadow: none; }
+.app-shell.pakiernia2 .secondary-cta { min-height: 44px; border-radius: 10px; box-shadow: none; }
+.app-shell.pakiernia2 .dashboard-start { background: var(--accent); color: var(--on-accent); }
+.app-shell.pakiernia2 .dashboard-welcome h1, .app-shell.pakiernia2 .page-heading h1 { font-size: clamp(29px, 8vw, 37px); letter-spacing: -.05em; margin: 0; line-height: 1.12; }
+.pakiernia2 .dashboard-welcome small, .pakiernia2 .dashboard-last { color: var(--muted); }
+.pakiernia2 .dashboard-welcome small { text-transform: capitalize; }
+.pakiernia2 .dashboard-last { display: block; padding-block-start: 5px; font-size: 11px; }
+.pakiernia2 .dashboard-section-heading strong { color: var(--accent); }
+.pakiernia2 .dashboard-weekday[data-manual="true"] span { background: transparent; border: 1px solid var(--accent); }
+.pakiernia2 .dashboard-weekday[data-done="true"][data-manual="false"] span { background: var(--accent); }
+.app-shell.pakiernia2 .page-heading { padding-block: 4px 8px; }
+.pakiernia2 :is(input:not([type=checkbox]), select, textarea) { font-size: 16px; max-width: 100%; }
+.p2-card { min-width: 0; padding: 13px; border-radius: 14px; border: 1px solid var(--line); background: var(--surface); }
+.p2-card h2, .p2-heading h2 { font-size: 17px; }
+.p2-heading, .nutrition-card header, .p2-date { display: flex; align-items: center; justify-content: space-between; gap: 7px; }
+.p2-grid, .nutrition-macros { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.p2-grid button, .p2-card button:not(.primary-cta,.icon-button), .p2-heading button, .p2-segments button {
+  border: 1px solid var(--line); border-radius: 10px; min-height: 44px; padding: 5px 8px;
+  background: var(--surface2); color: var(--text); font-weight: 650;
+}
+.p2-heading button, .p2-export button { display: inline-flex; gap: 6px; align-items: center; justify-content: center; }
+.p2-segments { display: flex; margin-block: 3px; padding: 3px; gap: 3px; background: var(--bg); border: 1px solid var(--line); border-radius: 12px; }
+.p2-segments button { flex: 1; background: none; border-color: transparent; font-size: 12px; color: var(--muted); min-width: 0; padding-inline: 3px; }
+.p2-segments button[aria-pressed=true] { border-color: var(--accent-border); background: var(--accent-soft); color: var(--accent); }
+.p2-shortcut { text-align: left; }
+.p2-shortcut b { display: block; font-size: 17px; }
+.p2-date input, .p2-card :is(input, select), .p2-form :is(input, textarea, select), .history-edit-exercise input {
+  width: 100%; min-width: 0; color: var(--text); background: var(--bg); border: 1px solid var(--line);
+  padding: 7px 8px; border-radius: 8px; min-height: 44px;
+}
+.p2-card label, .p2-form label { display: grid; gap: 4px; font-size: 12px; color: var(--muted); }
+.p2-report-hero, .p2-form .sheet-body { display: grid; gap: 9px; }
+.p2-report { white-space: pre-wrap; overflow-wrap: anywhere; font: 13px/1.6 ui-monospace, Consolas, monospace; }
+.nutrition-calories { font-size: 13px; color: var(--muted); margin-block: 6px; }
+.nutrition-calories strong { color: var(--text); font-size: 31px; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+.nutrition-macros { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-block-start: 8px; }
+.nutrition-macros :is(small, strong) { display: block; }
+.nutrition-macros small { color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }
+.nutrition-card p { color: var(--muted); font-size: 12px; }
+.nutrition-card progress { width: 100%; height: 5px; display: block; accent-color: var(--accent); }
+.p2-list article { display: flex; align-items: center; gap: 7px; padding-block: 8px; }
+.p2-list article + article { border-top: 1px solid var(--line); }
+.p2-list article > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.p2-list article small { display: block; color: var(--muted); }
+.p2-list article h3 { font-size: 14px; }
+.p2-list article strong { flex-shrink: 0; font-size: 13px; }
+.history-edit-exercise { padding: 7px; border: 1px solid var(--line); min-width: 0; border-radius: 8px; }
+.history-fields { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 5px; margin-block: 5px; }
+.history-fields label { min-width: 0; }
+.history-result { padding-block: 6px; border-top: 1px solid var(--line); }
+.history-row .history-options { justify-self: end; }
+.app-shell.pakiernia2 .p2-exercise-thumb { position: relative; flex: 0 0 63px; width: 63px; aspect-ratio: 3/2; height: auto; overflow: hidden; border-radius: 7px; padding: 0; background: var(--bg); }
+.p2-exercise-thumb img { display: block; position: absolute; width: 200%; max-width: none; height: 300%; }
+.p2-exercise-custom img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
+.p2-exercise-placeholder { display: inline-grid; place-items: center; width: 63px; aspect-ratio: 3/2; color: var(--muted); background: var(--bg); border-radius: 7px; }
+.p2-catalog-row { display: flex; padding: 0 5px 0 0; gap: 1px; align-items: center; background: var(--surface); border-radius: var(--radius); }
+.pakiernia2 .p2-catalog-row .exercise-row { border-color: transparent; flex: 1; min-width: 0; padding: 7px; }
+.p2-catalog-row .icon-button[aria-pressed=true] { color: var(--accent); }
+.p2-catalog-row .exercise-row b, .p2-catalog-row .exercise-open { overflow-wrap: anywhere; }
+.p2-plan-exercise { display: flex; gap: 5px; align-items: center; }
+.p2-plan-exercise b { flex: 1; overflow-wrap: anywhere; font-size: 13px; }
+.p2-photo-button { display: block; padding: 0; border: 0; background: transparent; min-height: 44px; }
+.app-shell.pakiernia2 .p2-photo-button .p2-exercise-thumb { display: block; }
+.app-shell.pakiernia2 .p2-photo-large .p2-exercise-thumb { width: min(100%, 225px); margin-inline: auto; }
+.app-shell.pakiernia2 .p2-workout-header { display: flex; align-items: center; gap: 6px; margin-block: 0; }
+.app-shell.pakiernia2 .p2-workout-header .workout-heading { min-width: 0; flex: 1; text-align: left; }
+.app-shell.pakiernia2 .p2-workout-header h1 { font-size: clamp(17px, 5vw, 23px); overflow-wrap: anywhere; }
+.p2-rir { padding: 2px 6px 0; color: var(--muted); }
+.p2-rir summary { cursor: pointer; min-height: 33px; }
+.p2-rir input { width: 68px; min-height: 38px; background: var(--surface); border-color: var(--line); }
+.import-row { display: grid; grid-template-columns: auto 1fr; gap: 7px; align-items: center; }
+.import-row label { grid-column: 1/-1; }
+.import-row small { display: block; color: var(--muted); }
+.app-shell.pakiernia2 .measurements-page .p2-body-modes { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.p2-compare { margin-block: 9px; }
+.p2-compare section { min-width: 0; }
+.p2-progress-image { display: grid; place-content: center; justify-items: center; color: var(--muted); background: var(--surface);
+  border: 1px dashed var(--line); border-radius: 12px; aspect-ratio: 2 / 3; overflow: hidden; min-width: 0; gap: 5px; }
+.p2-progress-image:has(img) { display: block; border-style: solid; }
+.p2-progress-image img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.p2-reminder { display: grid; gap: 5px; margin-block: 9px; }
+.p2-reminder select { background: var(--bg); color: var(--text); min-height: 44px; }
+.p2-frame-preview { position: relative; }
+.p2-frame-preview > img { display: block; width: 100%; max-height: 240px; object-fit: contain; }
+.p2-frame-preview > .p2-progress-image { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .35; background: none; pointer-events: none; }
+.pakiernia2 .exercise-row, .pakiernia2 .p2-card button { transition: background-color 140ms ease, border-color 140ms ease; }
+@media (prefers-reduced-motion: reduce) { .pakiernia2 * { scroll-behavior: auto !important; transition-duration: 0s !important; } }

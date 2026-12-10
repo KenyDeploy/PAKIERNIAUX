@@ -39,10 +39,16 @@ function scheduledToday(plan, day) {
   return tokens.length > 0 && tokens.every(token => dayNames.some(names => names.includes(token))) && tokens.some(token => dayNames[day].includes(token));
 }
 
-export function dashboardPlan(plans, selectedPlanId, activeSession, today) {
+export function dashboardPlan(plans, selectedPlanId, activeSession, today, workouts = []) {
   if (activeSession) return { plan: activeSession.plan, label: "Trening w toku" };
   const selected = plans.find(plan => plan.id === selectedPlanId);
   if (selected) return { plan: selected, label: "Wybrany plan" };
   const scheduled = plans.find(plan => scheduledToday(plan, new Date(`${today}T12:00:00`).getDay()));
+  const rotation = plans.filter(plan => /^[ABC]$/.test(plan.rotation)).sort((a,b) => a.rotation.localeCompare(b.rotation));
+  if (!scheduled && rotation.length) {
+    const last = workouts.find(workout => rotation.some(plan => plan.id === workout.plan?.id));
+    const index = rotation.findIndex(plan => plan.id === last?.plan?.id);
+    return { plan: rotation[(index+1) % rotation.length], label: "Następny trening" };
+  }
   return scheduled ? { plan: scheduled, label: "Dzisiaj na planie" } : { plan: plans[0] || null, label: plans.length ? "Twój plan · wybierz na dziś" : "Zaplanuj trening" };
 }

@@ -9,14 +9,15 @@ import { BodySetupWizard } from "./BodySetupWizard";
 import { BodyTimeComparison } from "./BodyTimeComparison";
 import { allBodyMetrics, bodyNumber, bodyState, bodyGoals, compareBodyStates, datedMeasurements, deleteBodyMeasurement, measurementRef } from "./bodyMeasurements.js";
 import { measurementProgress } from "./measurementProgress.js";
+import { ProgressPhotos } from "./ProgressPhotos.jsx";
 import "./Measurements.css";
 import "./MeasurementsPremium.css";
 import "./Measurements3.css";
 
 const format = value => value == null ? "—" : value.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString("pl-PL") : "—";
-export function MeasurementsPage({ data, today, onPersist }) {
-  const [tab, setTab] = useState("figure"), [metricKey, setMetric] = useState("waist"), [view, setView] = useState("front");
+export function MeasurementsPage({ data, today, onPersist, owner }) {
+  const [tab, setTab] = useState("history"), [metricKey, setMetric] = useState("waist"), [view, setView] = useState("front");
   const [dialog, setDialog] = useState(null), [entry, setEntry] = useState(null), [error, setError] = useState("");
   const [which, setWhich] = useState("now");
   const [comparing, setComparing] = useState(false);
@@ -50,8 +51,21 @@ export function MeasurementsPage({ data, today, onPersist }) {
   const reading = <section className="measurement-latest-value body-reading body-selected-point" aria-label="Wybrany pomiar i zmiany"><span>{metric.label} · {comparing?which==="then"?"wtedy":"teraz":"aktualnie"}</span><b>{format(shown.values[metric.key])} <small>{shown.values[metric.key] != null && metric.unit}</small></b><small>{shown.sources[metric.key] ? "Pomiar z "+dateLabel(shown.sources[metric.key].date) : tab==="previous"?"Brak wcześniejszego pomiaru tej części ciała":"Brak zapisanego pomiaru"}</small><div className="body-reading-deltas"><div><span>Od poprzedniego</span><b>{signed(shown.values[metric.key]==null?null:shownProgress.deltaPrevious)} <small>{shownProgress.deltaPrevious!=null && shown.values[metric.key]!=null && metric.unit}</small></b></div><div><span>Od początku</span><b>{signed(shown.values[metric.key]==null?null:shownProgress.deltaStart)} <small>{shownProgress.deltaStart!=null && shown.values[metric.key]!=null && metric.unit}</small></b></div></div><p data-testid="measurement-change">{delta == null ? "Potrzebne dwa pomiary do porównania" : signed(delta)+" "+metric.unit+" względem poprzedniego zapisu"}</p></section>;
   return <div className="measurements-page">
     <header className="body-page-heading"><div><span className="eyebrow">RZECZYWISTE POMIARY</span><h1>Pomiary ciała</h1></div><button type="button" className="body-icon-action" aria-label="Profil sylwetki" onClick={() => setDialog("profile")}><UserRound size={21} /></button></header>
-    <div className="body-tabs body-view-modes" role="tablist" aria-label="Widoki pomiarów">{[["figure","Sylwetka"],["history","Historia / analiza"]].map(([key,label]) => <button type="button" role="tab" aria-selected={tab === key} key={key} onClick={() => setTab(key)}>{label}</button>)}</div>
-    <button type="button" className="primary-cta body-add-measurement" onClick={() => edit(null)}><Plus size={20} /> Dodaj pomiar</button>
+    <div className="body-tabs body-view-modes p2-body-modes" role="tablist" aria-label="Widoki pomiarów">{[["history","Pomiary"],["photos","Zdjęcia"],["figure","Model"]].map(([key,label]) => <button type="button" role="tab" aria-selected={tab === key} key={key} onClick={() => {setTab(key);setComparing(false);}}>{label}</button>)}</div>
+    {tab === "photos" && <ProgressPhotos owner={owner} data={data} today={today} onPersist={onPersist}/>}
+    {tab !== "photos" && <><div className="p2-grid"><button type="button" className="primary-cta body-add-measurement" onClick={() => edit(null)}><Plus size={20} /> Dodaj pomiar</button>
+      <button type="button" className="secondary-cta" onClick={() => {setEntry(null);setDialog("weight");}}>+ Sama waga</button></div>
+    {tab === "history" && <section className="p2-card">
+      <div className="p2-heading"><h2>Aktualne wymiary</h2><button type="button" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>Porównaj daty</button></div>
+      {comparing && dateControls}
+      <div className="body-comparison-table"><table><thead><tr><th>Pomiar</th><th>{comparing ? "Wybrana data" : "Aktualnie"}</th><th>Zmiana</th></tr></thead>
+        <tbody>{metrics.map(item => {
+          const value = comparing ? after.values[item.key] : current.values[item.key];
+          const previous = comparing ? before.values[item.key] : bodyNumber(measurementProgress(rows,item.key,today).previous,item.key);
+          return <tr key={item.key}><th><button type="button" onClick={() => {chooseMetric(item.key);document.querySelector(".body-list-panel")?.scrollIntoView();}}>{item.label}</button></th>
+            <td>{format(value)} {value != null && item.unit}</td><td>{previous == null || value == null ? "—" : signed(value-previous)}</td></tr>;
+        })}</tbody></table></div>
+    </section>}
     <label className="body-metric-select">Wybrany pomiar<select aria-label="Wybierz pomiar" value={metric.key} onChange={e => chooseMetric(e.target.value)}>{metrics.map(item => <option value={item.key} key={item.key}>{item.label} ({item.unit})</option>)}</select></label>
 
     {tab === "history" && reading}
@@ -73,9 +87,10 @@ export function MeasurementsPage({ data, today, onPersist }) {
 </details>
     {Array.isArray(data.bodyGoalHistory) && data.bodyGoalHistory.length > 0 && <details className="body-goal-history"><summary>Historia zmian celu ({data.bodyGoalHistory.length})</summary>{[...data.bodyGoalHistory].reverse().filter(Boolean).map((goal,index) => <div key={goal.id ?? index}><b>{bodyGoals[goal.goal] || goal.goal || "Bez ustalonego celu"}</b><span>Start: {goal.startedOn ? dateLabel(goal.startedOn) : "niezapisany"}{goal.targetWeight != null ? ` · cel ${format(goal.targetWeight)} kg` : ""}</span><small>{goal.changedAt != null ? `Zmiana zapisana ${new Date(goal.changedAt).toLocaleString("pl-PL")}` : "Daty wcześniejszej zmiany nie zapisano"}</small></div>)}</details>}
     {data.legacyMeasurements?.length > 0 && <details className="body-legacy"><summary>Poprzednie pomiary bez daty ({data.legacyMeasurements.length})</summary><p>Nie przypisujemy wymyślonych dat i nie włączamy tych wpisów do wykresów.</p>{data.legacyMeasurements.map((row,index) => <p key={index}>{JSON.stringify(row)}</p>)}</details>}
+    </>}
     {dialog === "profile" && <BodyProfileEditor profile={profile} current={current} onPersist={onPersist} onClose={() => setDialog(null)} onMeasurement={() => edit(null)} />}
     {dialog === "setup" && <BodySetupWizard data={data} today={today} onPersist={onPersist} onClose={() => setDialog(null)}/>}
-    {dialog === "measurement" && <BodyMeasurementEditor key={entry?.row.id || "new"} row={entry?.row} reference={entry?.reference} today={today} onPersist={onPersist} onClose={() => setDialog(null)} onSaved={draft => { if(bodyNumber(draft,metric.key) === null) { const first=metrics.find(item=>bodyNumber(draft,item.key)!==null); if(first)setMetric(first.key); } }} />}
+    {["measurement","weight"].includes(dialog) && <BodyMeasurementEditor key={entry?.row.id || dialog} row={entry?.row} reference={entry?.reference} today={today} onPersist={onPersist} weightOnly={dialog === "weight"} onClose={() => setDialog(null)} onSaved={draft => { if(bodyNumber(draft,metric.key) === null) { const first=metrics.find(item=>bodyNumber(draft,item.key)!==null); if(first)setMetric(first.key); } }} />}
     {dialog === "delete" && <DialogSheet labelledBy="body-delete-title" onClose={() => setDialog(null)} className="body-editor-sheet"><header className="sheet-header"><h2 id="body-delete-title">Usunąć pomiar?</h2><button type="button" className="icon-button" aria-label="Anuluj usuwanie pomiaru" onClick={() => setDialog(null)}><X size={20} /></button></header><div className="sheet-body"><p>Usuniesz zapis z {dateLabel(entry.row.date)}. Pozostałe pomiary, cele i treningi zostaną zachowane.</p>{error && <p className="form-error" role="alert">{error}</p>}</div><footer className="sheet-footer"><button type="button" className="primary-cta body-danger" onClick={() => { try { if(onPersist(state=>deleteBodyMeasurement(state,entry.reference)))setDialog(null);else setError("Nie usunięto pomiaru. Spróbuj ponownie."); } catch(cause){setError(cause.message);} }}>Potwierdź usunięcie pomiaru</button></footer></DialogSheet>}
   </div>;
 }

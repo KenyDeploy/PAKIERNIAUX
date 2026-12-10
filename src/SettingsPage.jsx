@@ -1,12 +1,14 @@
 import { useState } from "react";
 import { ArrowLeft, Palette, UserRound, Bell, Ruler, Volume2, Shield, Info } from "lucide-react";
 import { themes, themeFor, saveTheme, exportSnapshot } from "./preferences.js";
+import { readBackup, restoreBackup } from "./backup.js";
 import "./Settings.css";
 
 export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,onSync,onSignOut,onPersist,onPreview,onBack,onProfile}) {
   const [draft,setDraft]=useState(themeFor(data.preferences?.theme).id);
   const [error,setError]=useState("");
   const [saved,setSaved]=useState("");
+  const [backup,setBackup]=useState(null);
   const choose=id=>{setDraft(id);onPreview(id);setSaved("");setError("");};
   const save=()=>{try{if(onPersist(current=>saveTheme(current,draft))){onPreview(null);setSaved("Motyw zapisany.");setError("");}else setError("Nie zapisano motywu. Podgląd pozostaje aktywny; spróbuj ponownie.");}catch(cause){setError(cause.message);}};
   const reset=()=>{const id=themeFor(data.preferences?.theme).id;setDraft(id);onPreview(null);setError("");setSaved("Przywrócono zapisany motyw.");};
@@ -18,6 +20,16 @@ export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,
       <div className="theme-actions"><button type="button" className="primary-cta" onClick={save}>Zapisz motyw</button><button type="button" onClick={reset}>Cofnij podgląd</button></div>
     </section>
     {error&&<p className="form-error" role="alert">{error}</p>}{saved&&<p role="status">{saved}</p>}
+    <section className="settings-section"><h2>Cele i trening</h2>
+      <label>Treningi w tygodniu<select value={data.preferences?.weeklyGoal ?? 3} onChange={event => {
+        const weeklyGoal = Number(event.target.value);
+        onPersist(current => ({ ...current, preferences: { ...current.preferences, weeklyGoal } }));
+      }}>{Array.from({ length: 7 }, (_, index) => <option key={index} value={index + 1}>{index + 1}</option>)}</select></label>
+      <label>Zdjęcia w aktywnym treningu<select value={data.preferences?.exercisePhotoSize || "compact"} onChange={event => {
+        const exercisePhotoSize = event.target.value;
+        onPersist(current => ({ ...current, preferences: { ...current.preferences, exercisePhotoSize } }));
+      }}><option value="compact">Kompaktowe</option><option value="large">Duże</option><option value="hidden">Ukryte</option></select></label>
+    </section>
     {syncConflict && <section className="settings-section" aria-label="Konflikt synchronizacji"><h2>Równoczesne zmiany danych</h2>
       <p>Wybierz zapis dla zmienionych na obu urządzeniach pozycji. Niezależne zmiany połączą się.</p>
       <ul>{syncConflict.map(path => <li key={path}>{path}</li>)}</ul>
@@ -28,7 +40,29 @@ export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,
     <section className="settings-section"><h2><Bell size={19}/>Powiadomienia</h2><p>Przypomnienia i powiadomienia systemowe nie są jeszcze dostępne. Aplikacja nie prosi o uprawnienia.</p></section>
     <section className="settings-section"><h2><Ruler size={19}/>Jednostki</h2><p>Obciążenia i masa: kg · obwody i wzrost: cm · nawodnienie: l.</p><small>Zmiana jednostek nie jest jeszcze dostępna.</small></section>
     <section className="settings-section"><h2><Volume2 size={19}/>Dźwięki</h2><p>Alarm końca przerwy nie jest jeszcze dostępny. Pozostały czas jest widoczny w treningu.</p></section>
-    <section className="settings-section"><h2><Shield size={19}/>Dane i prywatność</h2><p>Eksport obejmuje zapisane treningi, plany, pomiary i ustawienia bieżącego konta. Zawiera dane osobiste — przechowuj go prywatnie.</p><button type="button" onClick={download}>Pobierz moje dane (JSON)</button><p>Dane są przechowywane w pamięci tej przeglądarki{cloud?" i synchronizowane z kontem":""}. Eksport nie zawiera hasła ani tokenów logowania.</p><small>Usuwanie konta i import danych nie są jeszcze dostępne w aplikacji.</small></section>
+    <section className="settings-section"><h2><Shield size={19}/>Dane i prywatność</h2>
+      <button type="button" onClick={download}>Pobierz moje dane (JSON)</button>
+      <p>Kopia zawiera wpisy i ustawienia. Pliki zdjęć progresu pobierzesz w widoku Sylwetka → Zdjęcia.</p>
+      <label>Wybierz kopię JSON<input type="file" accept=".json,application/json" onChange={async event => {
+        const file = event.target.files?.[0];
+        setBackup(null);setError("");setSaved("");
+        if (!file) return;
+        try {
+          if (file.size > 20 * 1024 * 1024) throw new Error("Wybierz kopię JSON do 20 MB.");
+          setBackup(readBackup(await file.text(),user?.id));
+        } catch (cause) { setError(cause.message); }
+      }}/></label>
+      {backup && <div className="p2-card">
+        <p>W kopii jest {backup.data.workouts.length} sesji, {backup.data.plans.length} planów i {backup.data.measurements.length} pomiarów.</p>
+        {backup.skippedPhotos > 0 && <p>Pominięte odwołania do zdjęć z innych kont lub urządzeń: {backup.skippedPhotos}.</p>}
+        <button type="button" className="danger-action" onClick={() => {
+          if (!window.confirm("Przywrócić kopię i zastąpić bieżące wpisy oraz ustawienia?")) return;
+          try {
+            if (!onPersist(current => restoreBackup(current,backup))) throw new Error("Nie udało się przywrócić kopii.");
+            setBackup(null);setSaved("Przywrócono kopię.");setError("");
+          } catch (cause) { setError(cause.message); }
+        }}>Przywróć kopię</button></div>}
+    </section>
     <section className="settings-section"><h2><Info size={19}/>O aplikacji</h2><p>Pakiernia u Matiego · PWA · wersja 1.0.0</p><p>Wyniki pochodzą z zapisów użytkownika. Pomiary mają statyczne ilustracje fitness przód/tył; kształt sylwetki nie zmienia się wraz z pomiarami. Wariant neutralny pokazuje wartości bez postaci.</p></section>
   </div>;
 }

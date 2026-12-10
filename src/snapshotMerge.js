@@ -1,4 +1,4 @@
-const collectionKeys = new Set(["plans", "exercises", "workouts", "workoutTrash", "measurements", "mealEntries", "mealFavourites", "progressPhotos"]);
+const collectionKeys = new Set(["plans", "exercises", "workouts", "workoutTrash", "measurements", "mealEntries", "mealFavourites", "progressPhotos", "progressPhotoDeletes"]);
 const objectKeys = new Set(["preferences", "waterByDate", "exerciseNotes", "nutritionGoals", "exerciseFavourites"]);
 const object = value => value !== null && typeof value === "object" && !Array.isArray(value);
 function equal(a, b) {
@@ -30,7 +30,7 @@ export function mergeSnapshots(base, local, remote, resolution) {
         }));
     }
     if (path.length === 1 && collectionKeys.has(path[0]) && [before, mine, theirs].every(keyed)) {
-      const entries = list => new Map(list.map(row => [String(row.id), row]));
+      const entries = list => new Map(list.map(row => [path[0] === "progressPhotos" ? `${row.date}/${row.angle}` : String(row.id), row]));
       const [old, left, right] = [before, mine, theirs].map(entries);
       const common = ids => [...ids.keys()].filter(id => old.has(id) && left.has(id) && right.has(id));
       const ordering = equal(common(old), common(left)) ? [right, left] : [left, right];
