@@ -33,7 +33,7 @@ try {
     if (shots) await page.screenshot({path:join(shots,`${name}.png`),animations:"disabled"});
   };
   await page.goto(url);
-  assert.equal(await page.locator(".app-shell").evaluate(el=>getComputedStyle(el).getPropertyValue("--accent").trim()),"#70B5FF");
+  assert.equal(await page.locator(".app-shell").evaluate(el=>getComputedStyle(el).getPropertyValue("--accent").trim()),"#25DCC6");
   await screen("01-dzis");
   await nav("Trening");
   await click("Import z GPT");

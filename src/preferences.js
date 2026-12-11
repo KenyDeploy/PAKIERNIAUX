@@ -6,11 +6,12 @@ export const themes = [
   {id:"orange",name:"Solar Orange",accent:"#FF9B42"},
   {id:"teal",name:"Arctic Teal",accent:"#34DDBB"},
   {id:"mono",name:"Classic Mono",accent:"#F2F2F2"},
+  {id:"graphite-teal",name:"Graphite Teal",accent:"#25DCC6"},
   {id:"ice",name:"Ice Blue",accent:"#70B5FF"},
   {id:"emerald",name:"Emerald",accent:"#4DDDB0"},
   {id:"focus-lime",name:"Focus Lime",accent:"#CEFA38"}
 ];
-export const themeFor = id => themes.find(theme=>theme.id===(id || "ice")) || themes[0];
+export const themeFor = id => themes.find(theme=>theme.id===(id || "graphite-teal")) || themes[0];
 export function saveTheme(data,id) {
   if(!themes.some(theme=>theme.id===id))throw new Error("Nieznany motyw.");
   return {...data,preferences:{...data.preferences,theme:id}};

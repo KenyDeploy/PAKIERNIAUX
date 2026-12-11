@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState } from "react";
-import { Check, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { validSet } from "./training.js";
-import { activeSeriesIndex, appendSeries, changeExerciseSeries, confirmSeries, removeSeries, selectSeries, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
+import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, confirmSeries, removeSeries, selectSeries, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
 import { DialogSheet } from "./DialogSheet";
 import "./ActiveSetEditor.css";
 import { confirmationRow, isBodyweightExercise, seriesResultLabel } from "./workoutSession.js";
@@ -100,19 +100,20 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
       const editable=index===currentIndex || editing===keyFor(row,index);
       return <Fragment key={keyFor(row,index)}>{index===currentIndex && restModule}<div className={`series-entry ${editable?"set-row active":`series-compact ${row.completed?"completed":"waiting"}`}`} data-series-index={index} data-series-id={row.id}>
         {editable ? <>
-          <div className="set-row-heading"><b>Seria {index+1}</b><small>{exercise.skipped?"Pominięta":row.completed?"Edycja wyniku":index===currentIndex?"Bieżąca":"Oczekująca"}</small><button type="button" className="series-delete" disabled={exercise.skipped} aria-label={`Usuń serię ${index+1}`} onClick={()=>requestDelete(index)}><Trash2 size={18}/></button></div>
+          <div className="set-row-heading"><b>Seria {index+1}{Number(targetSets) >= index+1 ? " / " + targetSets : ""}{row.completed ? " · edycja" : ""}</b><details className="p2-rir"><summary aria-label="RIR opcjonalny">RIR{String(row.rir ?? "") && " · " + row.rir} <ChevronDown size={14}/></summary><label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change(index,"rir",event.target.value)}/></label></details><button type="button" className="series-delete" disabled={exercise.skipped} aria-label={`Usuń serię ${index+1}`} onClick={()=>requestDelete(index)}><Trash2 size={18}/></button></div>
           <div className="set-fields">{[["weight",bodyweight?"Dodatkowe kg":"Ciężar (kg)","decimal"],["reps","Powtórzenia","numeric"]].map(([field,label,inputMode])=><label key={field}>{label}<span className="series-stepper"><button type="button" disabled={exercise.skipped} aria-label={`Zmniejsz ${field==="weight"?"ciężar":"powtórzenia"} serii ${index+1}`} onClick={()=>step(index,field,-1)}><Minus size={18}/></button><input disabled={exercise.skipped} aria-label={`${field==="weight"?"Ciężar":"Powtórzenia"} serii ${index+1}`} aria-describedby={bodyweight?`bodyweight-${index}`:undefined} autoComplete="off" inputMode={inputMode} type="text" value={row[field]??""} onChange={event=>change(index,field,event.target.value)} placeholder={field==="weight"?(bodyweight?"0":"kg"):""}/><button type="button" disabled={exercise.skipped} aria-label={`Zwiększ ${field==="weight"?"ciężar":"powtórzenia"} serii ${index+1}`} onClick={()=>step(index,field,1)}><Plus size={18}/></button></span></label>)}</div>
           {bodyweight && <p id={`bodyweight-${index}`} className="bodyweight-set-hint">Masa ciała · dodatkowy ciężar opcjonalny. Puste pole = 0 kg przy zapisie serii.</p>}
           <button type="button" className="set-confirm" disabled={exercise.skipped} aria-label={`Zatwierdź serię ${index+1}`} onClick={()=>confirm(index)}><Check size={20}/>{row.completed?"Zapisz zmiany":"Zapisz serię"}</button>
-          <details className="p2-rir"><summary>RIR{row.rir != null && row.rir !== "" ? ` · ${row.rir}` : " (opcjonalnie)"}</summary>
-            <label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change(index,"rir",event.target.value)} /></label></details>
         </> : <>{row.completed && <Check className="series-done-icon" size={18}/>}<div className="series-result"><b>Seria {index+1}</b><span>{seriesResultLabel(exercise,row)}</span><small>{row.completed?"Wykonana":"Szkic · do wykonania"}</small></div><button type="button" disabled={exercise.skipped} aria-label={`Edytuj serię ${index+1}`} onClick={()=>{if(persist(current=>selectSeries(current,index))){setEditing(keyFor(row,index));setError("");scrollTo(index);}}}><Pencil size={18}/></button><button type="button" disabled={exercise.skipped} aria-label={`Usuń serię ${index+1}`} onClick={()=>requestDelete(index)}><Trash2 size={18}/></button></>}
       </div></Fragment>;
     })}
     {currentIndex<0 && restModule}
     {!exercise.sets.length && <p className="series-all-complete">Brak serii. Dodaj serię albo przejdź do kolejnego ćwiczenia.</p>}
     {error && !removing && <p className="form-error" role="alert">{error}</p>}
-    <button type="button" className="add-set" disabled={exercise.skipped} onClick={()=>{if(persist(current => appendSeries(current, previous))){if(document.activeElement?.tagName==="INPUT")document.activeElement.blur();}}}><Plus size={18}/> Dodaj serię</button>
+    <button type="button" className="add-set" disabled={exercise.skipped} onClick={()=>{if(persist(current => {
+      if (!canAppendSeries(current)) throw new Error("Zapisz lub usuń bieżący szkic, aby dodać następną serię.");
+      return appendSeries(current, previous);
+    })){if(document.activeElement?.tagName==="INPUT")document.activeElement.blur();}}}><Plus size={18}/> Dodaj serię</button>
     <p className="series-add-hint">Cel planu · {targetSets??"—"} serii</p>
     {removing && <DialogSheet labelledBy="remove-series-title" onClose={()=>{setRemoving(null);setError("");}} className="remove-series-sheet"><header className="sheet-header"><h2 id="remove-series-title">Usunąć serię {removing.number}?</h2><button type="button" className="icon-button" aria-label="Anuluj usuwanie serii" onClick={()=>{setRemoving(null);setError("");}}><X size={20}/></button></header><div className="sheet-body"><p>Usuniesz wynik lub wpisane wartości tylko z bieżącej sesji. Plan pozostanie bez zmian.</p>{error&&<p className="form-error" role="alert">{error}</p>}</div><footer className="sheet-footer"><button type="button" className="workout-menu-action session-remove-action" onClick={()=>erase(removing,true)}>Potwierdź usunięcie serii</button></footer></DialogSheet>}
   </div>;

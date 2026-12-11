@@ -1,5 +1,5 @@
 import { useMemo } from "react";
-import { ArrowRight, CalendarDays, Droplets, Dumbbell, Flame, History, ListPlus, Plus, TrendingUp, Weight } from "lucide-react";
+import { ArrowRight, CalendarDays, ChevronRight, Clock3, Play, Scale, Utensils, Droplets, Dumbbell, Flame, History, ListPlus, Plus, TrendingUp, Weight } from "lucide-react";
 import { dashboardMetrics, dashboardPlan } from "./dashboard.js";
 import { planName } from "./training.js";
 import "./HomeDashboard.css";
@@ -8,10 +8,12 @@ import { MiniChart } from "./MiniChart";
 import { RewardsPanel } from "./RewardsPanel";
 import { dateKey, trainingAttendance } from "./training.js";
 import "./PremiumDashboard.css";
+import { ExerciseThumb } from "./ExerciseThumb";
+import { foodFormat, foodTotals } from "./nutrition.js";
 
 const format = value => value.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 const weekdays = ["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"];
-export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, completedDays, measurements = [], today, water, weekWater, onStart, onPlans, onHistory, onProgress, onBody, onWater, calendar, setup, nutrition, weeklyGoal = 3 }) {
+export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, completedDays, measurements = [], today, water, weekWater, onStart, onPlans, onHistory, onRegularity, onProgress, onBody, onWater, calendar, setup, exercises, meals, nutritionGoals, onFood, weeklyGoal = 3 }) {
   const metrics = useMemo(() => dashboardMetrics(workouts, completedDays), [workouts, completedDays, today]);
   const { plan, label } = dashboardPlan(plans, selectedPlanId, activeSession, today, workouts);
   const canStart = Boolean(activeSession || plan?.exercises.length);
@@ -21,6 +23,9 @@ export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, 
   const attendance = trainingAttendance(workouts, completedDays);
   const weekCount = workouts.filter(row => days.has(dateKey(row.completedAt))).length + attendance.manualDays.filter(day => days.has(day)).length;
   const measured = [...measurements].filter(row => row.date <= today && Number(row.weight) > 0).sort((a,b) => b.date.localeCompare(a.date))[0];
+  const featured = activeSession?.exercises[activeSession.index] || exercises.find(row => row.id === plan?.exercises?.[0]);
+  const food = foodTotals(meals);
+  const latest = workouts[0];
   const cards = [
     { title: "Treningi", hint: "łącznie", value: format(metrics.trainingCount), id: "training-count", Icon: CalendarDays, tone: "cyan", action: onHistory },
     { title: "Serie", hint: "ostatnie 7 dni", value: format(metrics.sets), id: "dashboard-set-count", Icon: ListPlus, tone: "magenta", action: onProgress },
@@ -28,16 +33,30 @@ export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, 
     { title: "Passa", hint: "dni z rzędu", value: `${metrics.streak} ${metrics.streak === 1 ? "dzień" : "dni"}`, id: "dashboard-streak", Icon: Flame, tone: "red", action: onHistory },
   ];
   return <div className="home-dashboard">
-    <section className="dashboard-welcome"><small>{new Date(`${today}T12:00:00`).toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"})}</small><h1>Twój dzień</h1></section>
-    <section className="dashboard-plan" aria-label="Twój plan treningowy">
-      <button type="button" className="dashboard-plan-link" onClick={onPlans}><span className="dashboard-plan-icon"><Dumbbell size={25} /></span><span><small>{label}</small><b>{plan ? planName(plan.name) : "Wybierz plan treningowy"}</b><span>{plan ? `${activeSession ? activeSession.exercises.length : plan.exercises.length} ćwiczeń${plan.duration ? ` · ${plan.duration} (plan)` : ""}` : "Utwórz plan w zakładce Plany"}</span></span><ArrowRight size={18} /></button>
-      <button type="button" className={`primary-cta dashboard-start${activeSession ? " secondary-cta" : ""}`} aria-label={activeSession ? "Wznów rozpoczęty trening" : canStart ? "Rozpocznij trening" : plan ? "Uzupełnij plan" : "Utwórz plan"} onClick={() => canStart ? onStart(plan) : onPlans()}>{activeSession ? "Wznów trening" : canStart ? "Rozpocznij trening" : plan ? "Uzupełnij plan" : "Utwórz plan"}<ArrowRight size={19} /></button>
-      {workouts[0] && <small className="dashboard-last">Ostatnia sesja {new Date(workouts[0].completedAt).toLocaleDateString("pl-PL")}</small>}
+    <section className="today-intro"><h1>Dziś</h1><p>{new Date(today + "T12:00:00").toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"})}</p></section>
+    <section className="dashboard-plan today-plan" aria-label="Twój plan treningowy">
+      {featured && <div className="today-plan-art"><ExerciseThumb exercise={featured} decorative eager/></div>}
+      <button type="button" className="today-plan-link" onClick={onPlans}>
+        <small><CalendarDays size={15}/> {label}</small>
+        <b>{plan ? planName(plan.name) : "Twój plan treningowy"}</b>
+        {plan ? <span><Dumbbell size={16}/> {activeSession ? activeSession.exercises.length : plan.exercises.length} ćwiczeń {plan.duration && <><Clock3 size={15}/> {plan.duration}</>}</span> : <span>Rozpisz ćwiczenia na kolejny trening.</span>}
+      </button>
+      <button type="button" className={"primary-cta dashboard-start" + (activeSession ? " secondary-cta" : "")} aria-label={activeSession ? "Wznów rozpoczęty trening" : canStart ? "Rozpocznij trening" : plan ? "Uzupełnij plan" : "Utwórz plan"} onClick={() => canStart ? onStart(plan) : onPlans()}>{canStart ? <Play size={17} fill="currentColor"/> : <Plus size={19}/>} {activeSession ? "Wznów trening" : canStart ? "Rozpocznij trening" : plan ? "Uzupełnij plan" : "Utwórz plan"}</button>
     </section>
-    <section className="dashboard-week" aria-label="Bieżący tydzień"><div className="dashboard-section-heading"><h2>Twój tydzień</h2><strong>{weekCount} / {weeklyGoal}</strong></div><div className="dashboard-week-days">{metrics.week.map((day, i) => <div className={`dashboard-weekday${day.today ? " today" : ""}`} key={day.date} data-done={day.attended} data-manual={attendance.manualDays.includes(day.date)} aria-label={`${day.date}: ${attendance.manualDays.includes(day.date) ? "wpis ręczny" : day.attended ? "sesja z wynikami" : "brak treningu"}`}><small>{weekdays[i]}</small><span /><b>{Number(day.date.slice(-2))}</b></div>)}</div></section>
-    {nutrition}
-    <div className="p2-grid"><button className="p2-shortcut" type="button" onClick={onBody}>Masa ciała <b>{measured ? `${format(Number(measured.weight))} kg` : "—"}</b></button>
-      <button className="p2-shortcut" type="button" onClick={onHistory}>Historia <b>{workouts.length} sesji</b></button></div>
+    <button className="today-card today-week" type="button" onClick={onRegularity}>
+      <span className="today-goal-ring" style={{"--goal": Math.min(1, weekCount / weeklyGoal) * 100 + "%"}} aria-hidden="true"/>
+      <span><small>Cel tygodnia</small><b>{weekCount} / {weeklyGoal} treningi</b></span><ChevronRight size={19}/>
+    </button>
+    <button className="today-card today-food" type="button" onClick={onFood}>
+      <span className="today-card-icon"><Utensils size={22}/></span>
+      <span><small>Dzisiejsze jedzenie</small><b>{food.kcal.value == null ? "Dodaj posiłek" : foodFormat(food.kcal.value) + (nutritionGoals?.kcal ? " / " + foodFormat(nutritionGoals.kcal) : "") + " kcal"}</b></span><ChevronRight size={19}/>
+      {meals.length > 0 && <span className="today-macros">{[["protein","B"],["fat","T"],["carbs","W"]].map(([key,label]) => <span key={key} aria-label={label + (food[key].missing ? " · dane niepełne" : "")}><i/>{label}: {foodFormat(food[key].value)}{food[key].value != null ? " g" : ""}</span>)}</span>}
+    </button>
+    <div className="today-pair">
+      <button className="today-card" type="button" onClick={onBody}><span className="today-card-icon"><Scale size={19}/></span><span><small>Masa ciała</small><b>{measured ? format(Number(measured.weight)) + " kg" : "Dodaj pomiar"}</b>{measured && <small>{new Date(measured.date + "T12:00:00").toLocaleDateString("pl-PL")}</small>}</span><ChevronRight size={16}/></button>
+      <button className="today-card" type="button" onClick={onHistory}><span className="today-card-icon"><Dumbbell size={19}/></span><span><small>Ostatni trening</small><b>{latest ? planName(latest.plan?.name) || "Trening" : "Brak sesji"}</b>{latest && <small>{new Date(latest.completedAt).toLocaleDateString("pl-PL",{weekday:"short",day:"2-digit",month:"2-digit"})}</small>}</span><ChevronRight size={16}/></button>
+    </div>
+    <details className="dashboard-week" aria-label="Bieżący tydzień"><summary>Twój tydzień</summary><div className="dashboard-week-days">{metrics.week.map((day, i) => <div className={"dashboard-weekday" + (day.today ? " today" : "")} key={day.date} data-done={day.attended} data-manual={attendance.manualDays.includes(day.date)} aria-label={day.date + ": " + (attendance.manualDays.includes(day.date) ? "wpis ręczny" : day.attended ? "sesja z wynikami" : "brak treningu")}><small>{weekdays[i]}</small><span/><b>{Number(day.date.slice(-2))}</b></div>)}</div></details>
     {setup}
     <section className="dashboard-metrics" aria-label="Statystyki treningowe">{cards.map(({ title, hint, value, id, Icon, tone, action }) => <article className="dashboard-metric" key={id}><button type="button" className="dashboard-metric-main" onClick={action} aria-label={`${title}: ${value}, ${hint}`}><span className={`dashboard-metric-icon ${tone}`}><Icon size={19} /></span><span><small>{title}</small><b data-testid={id}>{value}</b><span className="dashboard-metric-period">{hint}</span></span></button>{["training-count","dashboard-volume"].includes(id) && <><MiniChart values={rewards.days.some(d=>id==="training-count"?d.trainings:d.loadedSets)?rewards.days.map(d=>id==="training-count"?d.trainings:d.volume):[]} labels={rewards.days.map(d=>d.date)} name={id==="training-count"?"Treningi w 7 dniach":"Objętość w 7 dniach (kg)"}/><span className="dashboard-spark-caption">7 dni</span></>}</article>)}</section>
     <section className="dashboard-progress-card"><div><small>{rewards.weeklyRecord?"REKORD OSTATNICH 7 DNI":"OSTATNI TREND CIĘŻARU"}</small><h2>{progress?progress.name:"Twój kolejny punkt odniesienia"}</h2>{progress?<><b>{format(progress.weight)} kg × {progress.reps} <span>{progress.delta>0?"+":""}{format(progress.delta)} kg</span></b><p>Ta sama liczba powtórzeń · {new Date(progress.completedAt).toLocaleDateString("pl-PL")}</p></>:<p>Trend pojawi się po dwóch zapisach tego samego ćwiczenia z ciężarem i tą samą liczbą powtórzeń.</p>}</div>{rewards.trend.length>=2 && <MiniChart values={rewards.trend.slice(-7).map(p=>p.weight)} labels={rewards.trend.slice(-7).map(p=>new Date(p.completedAt).toLocaleDateString("pl-PL"))} name="Trend ciężaru przy tych samych powtórzeniach" line/>}<button type="button" className="progress-open" aria-label="Otwórz trend w Postępie" onClick={onProgress}><ArrowRight size={18}/></button></section>

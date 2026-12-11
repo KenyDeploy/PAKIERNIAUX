@@ -1,0 +1,103 @@
+/* Approved Today and session layouts. Shared surfaces use the active account theme. */
+.app-shell.pakiernia2:is(.is-home,.is-workout) {
+  --bg: #101518;
+  --surface: #1a2024;
+  --surface2: #222b30;
+  --line: #303a40;
+  --text: #f5f7f8;
+  --muted: #a6b0b6;
+  --card-fill: linear-gradient(145deg, var(--surface2), var(--surface) 72%);
+  --action-fill: linear-gradient(175deg, color-mix(in srgb,var(--accent) 78%,white), color-mix(in srgb,var(--accent) 88%,#173438));
+  background: linear-gradient(155deg,#192126 0%,var(--bg) 26%,#0b0e10 75%);
+}
+
+.app-shell.pakiernia2:is(.is-home,.is-workout) .topbar { background: var(--bg); border: 0; padding-inline: 16px; }
+.app-shell.is-home .content { padding: 3px max(16px,env(safe-area-inset-left)) calc(88px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right)); }
+.app-shell.is-home .brand { min-height: 44px; }
+.app-shell.is-home .brand b { font-size: 19px; letter-spacing: -.025em; }
+.app-shell.is-home .brand small { font: 650 10px/1 system-ui; letter-spacing: .12em; }
+.app-shell.is-home .bottom-nav { height: auto; min-height: 59px; background: var(--card-fill); }
+.app-shell.is-home .bottom-nav button.active { background: none; }
+.app-shell.is-home .bottom-nav button { color: var(--muted); justify-content: center; }
+.app-shell.is-home .bottom-nav button.active { color: var(--accent); }
+.home-dashboard .today-intro h1 { font-size: 25px; line-height: 1.15; letter-spacing: -.035em; }
+.today-intro p { font-size: 14px; color: var(--muted); margin-top: 4px; text-transform: capitalize; }
+.app-shell.is-home .today-plan { position: relative; isolation: isolate; overflow: hidden; padding: 14px; display: grid; gap: 12px; min-height: 165px; border-radius: 17px; border-color: var(--line); background: linear-gradient(122deg,var(--accent-soft),var(--surface) 62%,var(--bg)); }
+.today-plan-art { position: absolute; z-index: -1; inset: 0 0 32px 35%; pointer-events: none; overflow: hidden; }
+.app-shell.is-home .today-plan-art .p2-exercise-thumb { width: 100%; height: auto; border-radius: 0; display: block; opacity: .8; }
+.today-plan-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,var(--surface) 0%,transparent 80%),linear-gradient(0deg,var(--surface) 0%,transparent 46%); }
+.today-plan-link { text-align: left; border: 0; background: transparent; display: grid; justify-items: start; gap: 8px; width: min(100%, 260px); min-height: 44px; }
+.today-plan-link small, .today-plan-link > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 13px; line-height: 1.25; }
+.today-plan-link small { padding: 4px 8px; border-radius: 7px; color: var(--accent); background: #101518ea; }
+.today-plan-link > b { font-size: 23px; line-height: 1.13; text-wrap: balance; overflow-wrap: anywhere; }
+.today-plan-link > span { color: var(--text); }
+.app-shell.pakiernia2 .dashboard-start, .app-shell.pakiernia2 .dashboard-start.secondary-cta { background: var(--action-fill); font-size: 15px; }
+.today-card { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; text-align: left; gap: 10px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--card-fill); }
+.today-card small { display: block; color: var(--muted); font-size: 12px; }
+.today-card b { display: block; font-size: 16px; margin-block: 2px; overflow-wrap: anywhere; line-height: 1.2; }
+.today-card > svg { color: var(--muted); }
+.today-goal-ring { width: 40px; aspect-ratio: 1; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--goal),var(--line) 0); border-radius: 50%; }
+.today-goal-ring::before { content: ""; width: 29px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); }
+.today-card-icon { width: 38px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: var(--accent-soft); }
+.today-macros { display: flex; flex-wrap: wrap; column-gap: 13px; row-gap: 3px; grid-column: 2/-1; font-size: 12px; color: var(--muted); }
+.today-macros i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #58bcec; margin-right: 4px; }
+.today-macros > span:nth-child(2) i { background: #ffc462; }
+.today-macros > span:nth-child(3) i { background: #bb9aff; }
+.today-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+.today-pair .today-card { gap: 6px; min-height: 86px; padding: 9px; }
+.today-pair .today-card-icon { width: 30px; border-radius: 9px; }
+.home-dashboard > details.dashboard-week { border: 1px solid var(--line); }
+.dashboard-week > summary { cursor: pointer; min-height: 44px; align-content: center; font-size: 14px; }
+
+.app-shell.is-workout .topbar { min-height: calc(53px + env(safe-area-inset-top)); padding-block: env(safe-area-inset-top) 0; gap: 8px; }
+.app-shell.is-workout .topbar > .icon-button { background: transparent; border: 0; }
+.session-plan-title { flex: 1; text-align: center; font-size: 15px; font-weight: 720; line-height: 1.25; overflow-wrap: anywhere; }
+.app-shell.is-workout .topbar .workout-clock { width: auto; padding: 0 7px; min-width: 49px; min-height: 44px; border: 0; background: transparent; font-size: 12px; }
+.app-shell.is-workout .workout-screen { gap: 8px; }
+.app-shell.is-workout .content { padding-top: 0; padding-inline: max(14px,env(safe-area-inset-left)) max(14px,env(safe-area-inset-right)); }
+.session-progress-line { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 12px; align-items: center; }
+.app-shell.is-workout .session-progress-line .workout-progress { margin: 0; display: flex; background: var(--line); }
+.session-progress-line .workout-session-picker { position: relative; min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--muted); font-size: 12px; order: initial; }
+.workout-session-picker > span { display: flex; gap: 3px; align-items: center; }
+.session-progress-line .workout-session-picker select { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.session-progress-line .workout-session-picker:focus-within { outline: 2px solid var(--accent); border-radius: 8px; }
+.app-shell.is-workout .session-photo { position: relative; height: clamp(110px,17svh,148px); overflow: hidden; border-radius: 14px; background: var(--surface); }
+.app-shell.is-workout .session-photo-large { height: clamp(153px,23svh,202px); }
+.app-shell.is-workout .session-photo .p2-exercise-thumb { width: 100%; height: auto; border-radius: 0; margin-top: 0; position: absolute; inset: 50% 0 auto; transform: translateY(-50%); }
+.app-shell.is-workout .session-photo .p2-exercise-custom { height: 100%; }
+.app-shell.is-workout .session-photo .p2-exercise-custom img { object-fit: cover; }
+.session-photo-expand { position: absolute; right: 9px; bottom: 9px; box-sizing: content-box; padding: 5px; border-radius: 7px; color: white; background: #11191be6; }
+.app-shell.is-workout .session-heading { order: 0; text-align: left; margin: 1px 0 0; scroll-margin-top: 240px; }
+.app-shell.is-workout .session-heading h1 { font-size: clamp(20px,5.6vw,25px); overflow-wrap: anywhere; }
+.session-heading p { display: flex; align-items: center; gap: 7px; color: var(--muted); font-size: 14px; margin-top: 4px; }
+.app-shell.is-workout .session-tools { order: initial; display: flex; }
+.session-tools button:nth-child(-n+2) { flex: 1; }
+.app-shell.is-workout .session-tools button { background: var(--card-fill); color: var(--text); font-size: 13px; padding: 4px; }
+.app-shell.is-workout .session-tools .icon-button { border-radius: 11px; }
+.app-shell.is-workout .workout-last-result { order: 0; background: var(--card-fill); min-height: 54px; border: 1px solid var(--line); }
+.app-shell.is-workout .workout-last-result b { font-size: 14px; }
+.app-shell.is-workout .workout-last-result small { font-size: 12px; }
+.session-series { order: 0; min-width: 0; }
+.session-series .series-status, .session-series .series-add-hint { display: none; }
+.app-shell.is-workout .growing-series-list .set-row.active { border: 1px solid var(--line); padding: 10px; gap: 8px; background: var(--card-fill); }
+.app-shell.is-workout .growing-series-list .set-fields { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px; }
+.app-shell.is-workout .growing-series-list .series-stepper { background: var(--bg); }
+.app-shell.is-workout .growing-series-list .series-stepper button { width: 44px; min-width: 44px; min-height: 44px; background: var(--surface2); color: var(--text); }
+.app-shell.is-workout .growing-series-list .series-stepper input { font-size: clamp(17px,5vw,25px); padding: 0; min-height: 44px; color: var(--text); }
+.app-shell.is-workout .growing-series-list .set-confirm { min-height: 46px; background: var(--action-fill); color: var(--on-accent); font-size: 15px; }
+.session-series .p2-rir { padding: 0; margin-left: auto; }
+.session-series .p2-rir summary { display: flex; align-items: center; gap: 4px; min-height: 44px; padding-inline: 7px; font-size: 12px; }
+.session-series .p2-rir[open] label { display: grid; gap: 4px; font-size: 12px; }
+.session-series .p2-rir input, .session-series .series-delete { min-width: 44px; min-height: 44px; }
+.app-shell.is-workout .workout-action-dock { background: var(--bg); grid-template-columns: 44px minmax(0,1fr) 52px; border: 0; }
+.app-shell.is-workout .workout-action-dock button { background: var(--card-fill); border: 1px solid var(--line); color: var(--text); font-size: 13px; }
+.app-shell.is-workout .workout-action-dock .workout-next { background: var(--card-fill); color: var(--text); border-color: var(--line); }
+.app-shell.is-workout .workout-finish-area { border: 0; padding: 0; margin: 0; }
+.app-shell.is-workout .workout-finish-area button { width: 100%; }
+.app-shell.is-workout .workout-action-dock:not(:has(.workout-next)) { grid-template-columns: 44px 1fr; }
+.app-shell.is-workout .workout-action-dock:not(:has(.workout-next)) .workout-finish { flex-direction: row; font-size: 14px; background: var(--action-fill); color: var(--on-accent); }
+.app-shell.is-workout.is-keyboard-open .workout-action-dock { display: none; }
+@media (max-width: 350px) {
+  .today-pair .today-card-icon, .today-pair .today-card > svg { display: none; }
+  .today-pair .today-card { grid-template-columns: 1fr; }
+}

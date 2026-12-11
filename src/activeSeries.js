@@ -34,6 +34,11 @@ export function appendSeries(exercise, previous) {
   }] };
 }
 
+export function canAppendSeries(exercise) {
+  const pending = activeSeriesIndex(exercise);
+  return pending < 0 || !seriesNeedsConfirmation(exercise.sets[pending]);
+}
+
 export const seriesReference = (exercise, index) => ({ id: exercise.sets[index].id, index, signature: JSON.stringify(exercise.sets[index]) });
 export const seriesNeedsConfirmation = row => Boolean(row.completed || (!row.weightSuggested && String(row.weight ?? "").trim()) ||
   (!row.repsSuggested && String(row.reps ?? "").trim()) || String(row.note ?? "").trim() || String(row.rir ?? "").trim());

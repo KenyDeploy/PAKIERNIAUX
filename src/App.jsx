@@ -5,6 +5,7 @@ import {
   BarChart3,
   CalendarDays,
   ChevronRight,
+  ChevronLeft,
   Check,
   Clock3,
   Dumbbell,
@@ -27,7 +28,7 @@ import {
   Weight,
   Pause,
   RotateCcw,
-  SkipForward,
+  ChevronDown,
   Pencil,
   Trash2,
   Maximize2,
@@ -61,7 +62,7 @@ import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { WorkoutNotes } from "./WorkoutNotes.jsx";
 import { PlanImport } from "./PlanImport.jsx";
 import { usePhotoRemovalQueue } from "./ProgressPhotos.jsx";
-import { FoodPage, NutritionSummary } from "./FoodPage.jsx";
+import { FoodPage } from "./FoodPage.jsx";
 import { ReportsPage } from "./ReportsPage.jsx";
 import "./Pakiernia2.css";
 import { MAX_WORKOUT_SECONDS, withHistory } from "./workoutHistory.js";
@@ -72,14 +73,16 @@ import { useTrainingData } from "./useTrainingData";
 import { dateKey, number, volume, createSession, completeSession, validSet, trainingAttendance, planName, weekDates } from "./training";
 import { ExerciseVisual, TrendChart } from "./Visuals";
 import { DialogSheet } from "./DialogSheet";
+import { activeSeriesIndex } from "./activeSeries.js";
 import { exerciseHistory, historySetLabel } from "./exerciseHistory.js";
-import { ExerciseHistorySheet, seriesLabel } from "./ExerciseHistorySheet";
+import { ExerciseHistorySheet } from "./ExerciseHistorySheet";
 import { SessionExerciseMenu } from "./SessionExerciseMenu";
 import { SessionExerciseEditor } from "./SessionExerciseEditor";
 import { CompactRest } from "./CompactRest";
 import { WorkoutNavigation } from "./WorkoutNavigation";
 import "./PremiumWorkout.css";
 import "./UXRefinement.css";
+import "./RedesignCheckpoint.css";
 import { WorkoutTimerSheet } from "./WorkoutTimerSheet";
 import { ExercisePhotoViewer } from "./ExercisePhotoViewer";
 import { workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest, idleWorkoutSince, reviewWorkoutClock } from "./trainingClock.js";
@@ -414,6 +417,8 @@ export default function App() {
   </section>;
   const totals = sessionTotals(activeSession);
   const workoutProgress = sessionProgress(activeSession);
+  const previousSeriesIndex = currentExercise ? Math.max(0, activeSeriesIndex(currentExercise)) : 0;
+  const previousSeries = previousExercise?.sets[previousSeriesIndex];
   const completedSetCount = totals.sets;
   const filledSetCount = totals.sets + totals.drafts;
   const last7 = workouts.filter(w => w.completedAt >= Date.now() - 7 * 86400000);
@@ -441,7 +446,10 @@ export default function App() {
   return (
     <div style={themeTokens(themePreview || data.preferences?.theme)} className={`app-shell pakiernia2${tab === "workout" ? " is-workout" : tab === "home" ? " is-home" : tab === "exercises" ? " is-catalog" : ""}`}>
       <header className="topbar">
-        <button className="brand" onClick={() => setTab("home")}>
+        {tab === "workout" && activeSession ? <>
+          <IconButton label="Minimalizuj trening" onClick={() => setTab("home")}><ChevronLeft size={22}/></IconButton>
+          <span className="session-plan-title">{activeSession.plan?.name ? planName(activeSession.plan.name) : "Trening"}</span>
+        </> : <button className="brand" onClick={() => setTab("home")}>
           <span className="brand-mark">
             <Zap size={18} fill="currentColor" />
           </span>
@@ -449,9 +457,9 @@ export default function App() {
             <b>PAKIERNIA</b>
             <small>U MATIEGO</small>
           </span>
-        </button>
+        </button>}
         <div className="top-actions">
-          {tab === "workout" && activeSession ? <><button type="button" className="workout-clock" aria-label="Czas treningu i opcje" onClick={() => setWorkoutPanel("timer")}><span>{formatDuration(elapsedWorkoutSeconds)}</span>{activeSession.pausedAt != null && <small>Pauza</small>}</button><IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><span aria-hidden="true">•••</span></IconButton></> : <><button type="button" className="p2-sync" aria-label={`Synchronizacja · ${syncStatus}`} onClick={() => setTab("settings")}><span className="status-dot" />{supabase ? syncConflict ? "Konflikt" : "Konto" : "Lokalnie"}</button>
+          {tab === "workout" && activeSession ? <><button type="button" className="workout-clock" aria-label="Czas treningu i opcje" onClick={() => setWorkoutPanel("timer")}><span>{formatDuration(elapsedWorkoutSeconds)}</span>{activeSession.pausedAt != null && <small>Pauza</small>}</button>{!currentExercise && <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>}</> : <><button type="button" className="p2-sync" aria-label={`Synchronizacja · ${syncStatus}`} onClick={() => setTab("settings")}><span className="status-dot" />{supabase ? syncConflict ? "Konflikt" : "Konto" : "Lokalnie"}</button>
           <IconButton label="Ustawienia" onClick={() => setTab("settings")}>
             <Settings2 size={18} />
           </IconButton>
@@ -475,9 +483,8 @@ export default function App() {
         {tab === "home" && <HomeDashboard plans={availablePlans} selectedPlanId={selectedPlanId} activeSession={activeSession} workouts={workouts} completedDays={completedDays} measurements={measurements}
           setup={data.bodySetup?.status === "pending" && !activeSession ? <section className="body-setup-invite"><div><h2>Twój punkt startowy</h2></div><button type="button" className="primary-cta" onClick={() => setBodySetupOpen(true)}>Skonfiguruj profil</button><button type="button" className="secondary-cta" onClick={() => { if (!updateData(deferBodySetup)) setBodySetupError("Nie zapisano wyboru. Spróbuj ponownie."); }}>Później</button>{bodySetupError && <p role="alert" className="setup-error">{bodySetupError}</p>}</section> : null}
           today={today} water={water} weekWater={weekWater} weeklyGoal={data.preferences?.weeklyGoal}
-          onStart={openWorkout} onPlans={() => setTab("plans")} onHistory={() => setTab("history")} onProgress={() => setTab("stats")} onBody={() => setTab("body")} onWater={changeWater}
-          nutrition={<NutritionSummary rows={data.mealEntries.filter(row => row.date === today)} goals={data.nutritionGoals} title="Żywienie dzisiaj"
-            action={<button type="button" onClick={() => { setQuickMeal(true); setTab("food"); }}>+ Posiłek</button>} />}
+          exercises={exercises} meals={data.mealEntries.filter(row => row.date === today)} nutritionGoals={data.nutritionGoals} onFood={() => { setQuickMeal(true); setTab("food"); }}
+          onStart={openWorkout} onPlans={() => setTab("plans")} onHistory={() => setTab("history")} onRegularity={() => setTab("regularity")} onProgress={() => setTab("stats")} onBody={() => setTab("body")} onWater={changeWater}
           calendar={calendarView} />}
         {tab === "plans" && (
           <>
@@ -601,51 +608,35 @@ export default function App() {
         {tab === "workout" && activeSession && !currentExercise && <section className="card empty-session"><h1>Trening bez ćwiczeń</h1><p>Dodaj ćwiczenie z bazy lub zakończ sesję przez podsumowanie.</p><button type="button" className="primary-cta" onClick={() => setWorkoutPanel("add")}><Plus size={20} /> Dodaj inne ćwiczenie</button><button type="button" className="workout-menu-action" onClick={openFinishReview}>Zakończ trening</button></section>}
         {tab === "workout" && currentExercise && (
           <div className="workout-screen">
-            <div className="workout-header p2-workout-header">
-              <div className="workout-heading">
-                <span className="eyebrow">
-                  ĆWICZENIE {activeExerciseIndex + 1} /{" "}
-                  {activeSession.exercises.length}
-                </span>
-                <h1>{currentExercise.name}</h1>
-                <small>{currentExercise.category} · {currentSetGoal ?? "—"} × {currentExercise.reps}{currentExercise.repsMax ? `–${currentExercise.repsMax}` : ""}</small>
+
+            <div className="session-progress-line">
+              <div className="workout-progress" role="progressbar" aria-label="Wykonane serie względem celu" aria-valuemin={0} aria-valuemax={workoutProgress.target} aria-valuenow={workoutProgress.sets}>
+                <span style={{ width: `${workoutProgress.percent}%` }} />
               </div>
-              {(data.preferences?.exercisePhotoSize || "compact") === "compact" && <button type="button" className="p2-photo-button" aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/></button>}
-              {data.preferences?.exercisePhotoSize === "hidden" && <IconButton label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><Maximize2 size={19}/></IconButton>}
-              <IconButton label="Notatki" onClick={() => setWorkoutPanel("notes")}><StickyNote size={18}/></IconButton>
+              <label className="workout-session-picker">
+                <span>Ćwiczenie {activeExerciseIndex + 1} z {activeSession.exercises.length} <ChevronDown size={14}/></span>
+                <select aria-label="Ćwiczenia w sesji" value={activeExerciseIndex} onChange={event => setActiveExerciseIndex(Number(event.target.value))}>
+                  {activeSession.exercises.map((exercise, index) => <option key={exercise.id} value={index}>{index + 1}. {exercise.name}{exercise.skipped ? " · pominięte" : ""}</option>)}
+                </select>
+              </label>
             </div>
-            <div className="workout-progress" role="progressbar" aria-label="Wykonane serie względem celu" aria-valuemin={0} aria-valuemax={workoutProgress.target} aria-valuenow={workoutProgress.sets}>
-              <span
-                style={{
-                  width: `${workoutProgress.percent}%`,
-                }}
-              />
-              <small>
-                {workoutProgress.sets} z {workoutProgress.target} serii
-              </small>
+            {data.preferences?.exercisePhotoSize !== "hidden" && <button type="button" className={`p2-photo-button session-photo ${data.preferences?.exercisePhotoSize === "large" ? "session-photo-large" : ""}`} aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/><Maximize2 size={17} className="session-photo-expand"/></button>}
+            <div className="workout-heading session-heading">
+              <h1>{currentExercise.name}</h1>
+              <p><Dumbbell size={17}/> {currentSetGoal ?? "—"} × {currentExercise.reps}{currentExercise.repsMax ? `–${currentExercise.repsMax}` : ""} · przerwa {currentExercise.rest} s</p>
             </div>
-            <label className="workout-session-picker">Ćwiczenia w sesji<select aria-label="Ćwiczenia w sesji" value={activeExerciseIndex} onChange={event=>setActiveExerciseIndex(Number(event.target.value))}>{activeSession.exercises.map((exercise,index)=><option key={exercise.id} value={index}>{index+1}. {exercise.name}{exercise.skipped?" · pominięte":exercise.sets.some(row=>row.completed)?" · są wykonane serie":""}</option>)}</select></label>
-            <div className="workout-quick-actions"><button type="button" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={16}/> Zamień</button><button type="button" disabled={currentExercise.skipped} onClick={() => setExerciseSkipped(true)}><SkipForward size={16}/> Pomiń</button></div>
+            <div className="workout-quick-actions session-tools">
+              <button type="button" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={17}/> Zamień</button>
+              <button type="button" aria-label="Notatki" onClick={() => setWorkoutPanel("notes")}><StickyNote size={17}/> Notatka</button>
+              {data.preferences?.exercisePhotoSize === "hidden" && <IconButton label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><Maximize2 size={18}/></IconButton>}
+              <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>
+            </div>
             {skipOffer != null && currentExercise.id !== skipOffer && <div className="workout-skip-offer" role="status"><span>Pominięto: {activeSession.exercises.find(e => e.id === skipOffer)?.name}.</span><button type="button" onClick={undoSkipped}>Cofnij</button></div>}
-            {data.preferences?.exercisePhotoSize === "large" && <button type="button" className="p2-photo-button p2-photo-large" aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/></button>}
-            <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><History size={21} /><span><small>{previousExercise ? `Ostatni trening · ${displayDate(previousExercise.date)}` : "Ostatni trening"}</small><b>{previousExercise ? `${seriesLabel(previousExercise.sets.length)} · ${previousExercise.sets.slice(0, 3).map(historySetLabel).join(" / ") + (previousExercise.sets.length > 3 ? " …" : "")}` : "Brak wyników — ustal punkt wyjściowy"}</b></span><ChevronRight size={20} /></button>
-            <section className="workout-exercise current-exercise card">
-              {currentExercise.skipped && <div className="session-skipped-banner" role="status"><p>Ćwiczenie pominięte. Jego serie nie trafią do wyniku treningu.</p><button type="button" onClick={() => setExerciseSkipped(false)}>Cofnij pominięcie</button></div>}
-              <div className="exercise-title">
-                <span className={`exercise-icon ${currentExercise.color}`}>
-                  <Dumbbell size={17} />
-                </span>
-                <div>
-                  <h2>Twoje serie</h2>
-                  <small>
-                    {currentExercise.category} · cel {currentSetGoal ?? "—"} serii × {currentExercise.reps}{" "}
-                    powtórzeń · przerwa {Math.floor(currentExercise.rest / 60)}:
-                    {String(currentExercise.rest % 60).padStart(2, "0")}
-                  </small>
-                </div>
-              </div>
+            <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><History size={21}/><span><small>Poprzedni wynik · seria {previousSeriesIndex + 1}</small><b>{previousSeries ? historySetLabel(previousSeries) : "Brak zapisu dla tej serii"}</b></span><ChevronRight size={18}/></button>
+            <section className="current-exercise session-series" aria-label="Twoje serie">
+              {currentExercise.skipped && <p className="session-skipped-banner" role="status">Ćwiczenie pominięte. Jego serie nie trafią do wyniku treningu.</p>}
               <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets}
-                onPersist={updateData} onConfirm={toggleSet} restModule={<CompactRest session={activeSession} seconds={restSeconds} onStart={startQuickRest} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} />} />
+                onPersist={updateData} onConfirm={toggleSet} restModule={restSeconds > 0 ? <CompactRest session={activeSession} seconds={restSeconds} onStart={startQuickRest} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} /> : null} />
             </section>
 
           </div>
