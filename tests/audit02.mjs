@@ -113,6 +113,19 @@ try {
   await waitVisible(dialog().getByText(name,{exact:true}));
   await shot("08-plan-podglad");
   await click("Zamknij plan");
+  await page.locator(".plan-card").filter({hasText:plan.name}).getByRole("button",{name:"Edytuj plan",exact:true}).click();
+  await shot("33-plan-edytor");
+  await click("Dodaj ćwiczenie z bazy");
+  await waitVisible(dialog().getByLabel("Szukaj ćwiczenia do planu"));
+  await shot("34-plan-wybor-cwiczenia",{top:false});
+  await click("Zamknij");
+  await click("Import z GPT");
+  await dialog().getByLabel("Plan tekstowy lub JSON").fill(JSON.stringify({version:1,name:"Sesja testowa",exercises:[{id:bench.id,sets:3,reps:"8–12",rest:120}]}));
+  await click("Sprawdź dopasowanie");
+  await waitVisible(dialog().getByRole("button",{name:"Zapisz nowy plan",exact:true}));
+  await shot("35-import-plan");
+  await page.keyboard.press("Escape");
+  if (await button("Odrzuć szkic").isVisible()) await click("Odrzuć szkic");
   await sub("Widoki treningu","Ćwiczenia");
   const catalogue = page.locator(".exercise-row .p2-exercise-thumb");
   assert.equal(await catalogue.count(),72);
@@ -241,6 +254,7 @@ try {
   await waitVisible(dialog());
   assert.match(await dialog().innerText(),/Prostowanie ramion/);
   await click("Edytuj trening");
+  await shot("36-historia-edycja");
   await dialog().getByLabel("Czas (sekundy)").fill("48");
   await dialog().locator(".history-fields input").first().fill("90");
   await click("Zapisz zmiany");
@@ -287,6 +301,8 @@ try {
   assert.equal((await read()).mealEntries.length,4);
   await click("Ustawienia");
   await shot("32-ustawienia");
+  await page.getByText("Wygląd",{exact:true}).scrollIntoViewIfNeeded();
+  await shot("37-motywy",{top:false});
   for (const theme of themes) {
     await click(theme.name);
     assert.equal(await page.locator(".app-shell").evaluate(el=>getComputedStyle(el).getPropertyValue("--accent").trim()),theme.accent);
