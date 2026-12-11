@@ -71,7 +71,6 @@ try {
   await click("Zatwierdź serię 1");
   assert.equal(await progress.getAttribute("aria-valuenow"),"1");
   assert.equal((await read()).activeSession.exercises[0].sets[0].rir,2);
-  await click("Dodaj serię");
   assert.equal(await page.getByLabel("Ciężar serii 2",{exact:true}).inputValue(),"20,5");
   await screen("05-aktywny");
   await click("Notatki");
@@ -176,6 +175,7 @@ try {
   await page.getByText("Pokaż treść raportu",{exact:true}).click();
   report = await page.locator("pre.p2-report").innerText();
   assert.match(report,/Raport dzienny \(końcowy\)/);assert.match(report,/Owsianka testowa/);
+  await page.getByText("Eksport i udostępnianie",{exact:true}).click();
   const download = page.waitForEvent("download");
   await click("JSON");
   assert.match((await download).suggestedFilename(),/pakiernia-day.*\.json/);

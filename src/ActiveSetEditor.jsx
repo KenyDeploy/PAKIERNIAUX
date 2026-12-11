@@ -1,120 +1,138 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { validSet } from "./training.js";
-import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, confirmSeries, removeSeries, selectSeries, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
+import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, removeSeries, selectSeries, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
 import { DialogSheet } from "./DialogSheet";
-import "./ActiveSetEditor.css";
 import { confirmationRow, isBodyweightExercise, seriesResultLabel } from "./workoutSession.js";
+import "./ActiveSetEditor.css";
 
 export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, exerciseIndex, sessionId, onPersist, onConfirm, restModule, previous = [] }) {
   const [editing, setEditing] = useState(null);
+  const [expanded, setExpanded] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [error, setError] = useState("");
   const list = useRef(null);
-  const previousLength = useRef(exercise.sets.length);
-  const keyFor = (row,index) => row.id ?? `legacy-${index}`;
-  const currentIndex = editing == null ? activeSeriesIndex(exercise) : exercise.sets.findIndex((row,index)=>keyFor(row,index)===editing);
+  const revealNext = useRef(false);
+  const pending = activeSeriesIndex(exercise);
+  const currentIndex = editing ? exercise.sets.findIndex((row,index) => editing.id != null ? row.id === editing.id : index === editing.index) : pending;
+  const source = exercise.sets[currentIndex];
+  const row = source && editing ? {...source,...editing.values} : source;
   const bodyweight = isBodyweightExercise(exercise);
-  // Only restore position on entry, not on every keystroke or clock tick.
-  useEffect(() => {
-    const pending = activeSeriesIndex(exercise);
-    const index = pending >= 0 ? pending : exercise.sets.length - 1;
-    const frame = window.requestAnimationFrame(() => {
-      const row = list.current?.querySelector(`[data-series-index="${index}"]`);
-      const adjacent = row?.previousElementSibling;
-      const target = index > 0 && !exercise.skipped ? adjacent?.classList.contains("compact-rest") ? adjacent : row : document.querySelector(".workout-heading");
-      target?.scrollIntoView?.({ block: "start", behavior: "auto" });
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, []);
-  const scrollTo = index => window.requestAnimationFrame(() => {
-    const row = list.current?.querySelector(`[data-series-index="${index}"]`);
-    const target = row?.previousElementSibling?.classList.contains("compact-rest") ? row.previousElementSibling : row;
-    target?.scrollIntoView?.({block:"start",behavior:"auto"});
-  });
-  useEffect(() => {
-    if (exercise.sets.length > previousLength.current) scrollTo(exercise.sets.length - 1);
-    previousLength.current = exercise.sets.length;
-  }, [exercise.sets.length]);
-  useEffect(() => {
-    const visual = window.visualViewport;
-    const reveal = () => {
-      const focused = document.activeElement;
-      if (!list.current) return;
-      const inside = list.current.contains(focused) && focused?.tagName === "INPUT";
-      list.current.style.paddingBottom = inside ? "20px" : "0px";
-      if (!inside) return;
-      const scroller=list.current.closest(".content"), bounds=scroller.getBoundingClientRect();
-      const top=bounds.top+8, bottom=bounds.bottom-8;
-      const field=focused.getBoundingClientRect(), save=focused.closest(".series-entry")?.querySelector(".set-confirm")?.getBoundingClientRect();
-      const end=save?.bottom||field.bottom;
-      const delta=end>bottom ? end-bottom : field.top<top ? field.top-top : 0;
-      if(delta)scroller.scrollBy({top:delta,behavior:"instant"});
-    };
-    let frame;
-    // visualViewport and the fixed shell resize in the same event. Measure after
-    // their layout has settled, including a previously focused input on resize.
-    const queue=()=>{window.cancelAnimationFrame(frame);frame=window.requestAnimationFrame(()=>{frame=window.requestAnimationFrame(reveal);});};
-    visual?.addEventListener("resize",queue); visual?.addEventListener("scroll",queue);
-    list.current?.addEventListener("focusin",queue); list.current?.addEventListener("focusout",queue);
-    const node = list.current;
-    return () => {window.cancelAnimationFrame(frame); visual?.removeEventListener("resize",queue); visual?.removeEventListener("scroll",queue); node?.removeEventListener("focusin",queue);node?.removeEventListener("focusout",queue); };
-  }, []);
+  const completed = exercise.sets.map((row,index) => ({row,index})).filter(({row}) => row.completed && !row.skipped);
+  const savedEdit = Boolean(editing && source?.completed);
   const persist = transform => {
     try {
       const saved = onPersist(data => changeExerciseSeries(data,sessionId,exercise.id,exerciseIndex,transform));
-      setError(saved ? "" : "Nie zapisano zmiany. Dane pozostają zachowane — spróbuj ponownie.");
+      setError(saved ? "" : "Nie zapisano zmiany. Spróbuj ponownie.");
       return saved;
-    } catch(cause) { setError(cause.message); return false; }
+    } catch (cause) { setError(cause.message); return false; }
   };
-  const change = (index,field,value) => {
-    const saved = persist(current=>updateSeriesField(current,index,field,value));
-    if(saved && editing != null && editing!==keyFor(exercise.sets[index],index))setEditing(null);
-    return saved;
-  };
-  const step = (index,field,direction) => {
-    try { change(index,field,steppedSeriesValue(exercise.sets[index][field],field,direction, Number(exercise.weightStep) || 2.5)); }
-    catch(cause){setError(cause.message);}
-  };
-  const confirm = index => {
-    if (!validSet(confirmationRow(exercise,exercise.sets[index]))) {setError(bodyweight?"Wpisz pełną liczbę powtórzeń większą od zera i poprawne dodatkowe obciążenie (lub pozostaw puste dla 0 kg).":"Wpisz ciężar i pełną liczbę powtórzeń większą od zera.");return;}
-    const rir = exercise.sets[index].rir;
-    if (String(rir ?? "").trim() && (!Number.isInteger(Number(rir)) || Number(rir) < 0 || Number(rir) > 10)) { setError("RIR powinien wynosić od 0 do 10."); return; }
-    if (onConfirm(index) === false) {setError("Nie udało się zapisać serii. Twoje wpisy pozostają w karcie.");return;}
-    setEditing(null);setError("");
-    const next = activeSeriesIndex(confirmSeries(exercise,index));
-    scrollTo(next >= 0 ? next : index);
-    if(list.current?.contains(document.activeElement) && document.activeElement?.tagName === "INPUT")document.activeElement.blur();
-  };
-  const erase = (reference,confirmed=false) => {
-    if(persist(current=>removeSeries(current,reference,confirmed))){setRemoving(null);setEditing(null);}
-  };
-  const requestDelete = index => {
-    const reference=seriesReference(exercise,index);setError("");
-    if(seriesNeedsConfirmation(exercise.sets[index]))setRemoving({...reference,number:index+1});
+  useEffect(() => {
+    if (!revealNext.current) return;
+    revealNext.current = false;
+    const frame = window.requestAnimationFrame(() => list.current?.querySelector(".set-confirm")?.scrollIntoView?.({block:"nearest"}));
+    return () => window.cancelAnimationFrame(frame);
+  },[currentIndex,exercise.sets.length,editing?.id]);
+  useEffect(() => {
+    const node = list.current, viewport = window.visualViewport;
+    let frame;
+    const reveal = () => {
+      const focused = document.activeElement;
+      if (!node?.contains(focused) || focused.tagName !== "INPUT") return;
+      const scroller = node.closest(".content");
+      const bounds = scroller.getBoundingClientRect(), field = focused.getBoundingClientRect();
+      const save = focused.closest(".set-row")?.querySelector(".set-confirm")?.getBoundingClientRect();
+      const wantedBottom = save && save.bottom - field.top < bounds.height - 16 ? save.bottom : field.bottom;
+      if (field.top < bounds.top + 8) scroller.scrollBy({top:field.top-bounds.top-8,behavior:"instant"});
+      else if (wantedBottom > bounds.bottom - 8) scroller.scrollBy({top:wantedBottom-bounds.bottom+8,behavior:"instant"});
+    };
+    const queue = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(() => { frame = window.requestAnimationFrame(reveal); });
+    };
+    viewport?.addEventListener("resize",queue);
+    viewport?.addEventListener("scroll",queue);
+    node?.addEventListener("focusin",queue);
+    return () => {
+      window.cancelAnimationFrame(frame);
+      viewport?.removeEventListener("resize",queue);
+      viewport?.removeEventListener("scroll",queue);
+      node?.removeEventListener("focusin",queue);
+    };
+  },[]);
+  function change(field,value) {
+    if (editing) setEditing(current => ({...current,values:{...current.values,[field]:value}}));
+    else persist(current => updateSeriesField(current,currentIndex,field,value));
+  }
+  function step(field,direction) {
+    try { change(field,steppedSeriesValue(row[field],field,direction,Number(exercise.weightStep) || 2.5)); }
+    catch (cause) { setError(cause.message); }
+  }
+  function confirm() {
+    if (!validSet(confirmationRow(exercise,row))) {setError(bodyweight ? "Wpisz poprawną liczbę powtórzeń i opcjonalne obciążenie." : "Wpisz ciężar i pełną liczbę powtórzeń większą od zera.");return;}
+    if (String(row.rir ?? "").trim() && (!Number.isInteger(Number(row.rir)) || Number(row.rir) < 0 || Number(row.rir) > 10)) {setError("RIR powinien wynosić od 0 do 10.");return;}
+    revealNext.current = true;
+    if (onConfirm(currentIndex,editing) === false) {revealNext.current=false;setError("Nie udało się zapisać serii. Wpisy pozostają w edytorze.");return;}
+    setEditing(null);setExpanded(false);setError("");
+    if (list.current?.contains(document.activeElement) && document.activeElement?.tagName==="INPUT") document.activeElement.blur();
+  }
+  function erase(reference,confirmed=false) {
+    if (persist(current => removeSeries(current,reference,confirmed))) {setRemoving(null);setEditing(null);}
+  }
+  function requestDelete(index) {
+    const reference=seriesReference(exercise,index);
+    setError("");
+    if (seriesNeedsConfirmation(exercise.sets[index])) setRemoving({...reference,number:index+1});
     else erase(reference);
-  };
+  }
+  function listRow(row,index) {
+    return <div key={row.id ?? index} className={"series-entry series-compact "+(row.completed?"completed":"waiting")} data-series-index={index} data-series-id={row.id}>
+      <div className="series-result"><b>Seria {index+1}</b><span>{seriesResultLabel(exercise,row)}{row.rir != null && row.rir !== "" ? " · RIR "+row.rir : ""}</span></div>
+      <button type="button" disabled={exercise.skipped} aria-label={"Edytuj serię "+(index+1)} onClick={() => {
+        if (row.completed) {
+          revealNext.current=true;
+          setEditing({...seriesReference(exercise,index),expected:JSON.stringify(row),values:{}});
+          setExpanded(false);
+        } else if (persist(current => selectSeries(current,index))) setEditing(null);
+      }}><Pencil size={17}/></button>
+      <button type="button" disabled={exercise.skipped} aria-label={"Usuń serię "+(index+1)} onClick={() => requestDelete(index)}><Trash2 size={17}/></button>
+    </div>;
+  }
+  const otherDrafts = exercise.sets.map((row,index) => ({row,index})).filter(({row,index}) => !row.completed && !row.skipped && index !== pending);
   return <div className="active-set-editor growing-series-list" ref={list}>
-    <p className="series-status" role="status">{exercise.sets.filter(row=>row.completed).length} wykonanych · {exercise.sets.filter(row=>!row.completed && !row.skipped).length} do wykonania</p>
-    {exercise.sets.map((row,index)=>{
-      const editable=index===currentIndex || editing===keyFor(row,index);
-      return <Fragment key={keyFor(row,index)}>{index===currentIndex && restModule}<div className={`series-entry ${editable?"set-row active":`series-compact ${row.completed?"completed":"waiting"}`}`} data-series-index={index} data-series-id={row.id}>
-        {editable ? <>
-          <div className="set-row-heading"><b>Seria {index+1}{Number(targetSets) >= index+1 ? " / " + targetSets : ""}{row.completed ? " · edycja" : ""}</b><details className="p2-rir"><summary aria-label="RIR opcjonalny">RIR{String(row.rir ?? "") && " · " + row.rir} <ChevronDown size={14}/></summary><label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change(index,"rir",event.target.value)}/></label></details><button type="button" className="series-delete" disabled={exercise.skipped} aria-label={`Usuń serię ${index+1}`} onClick={()=>requestDelete(index)}><Trash2 size={18}/></button></div>
-          <div className="set-fields">{[["weight",bodyweight?"Dodatkowe kg":"Ciężar (kg)","decimal"],["reps","Powtórzenia","numeric"]].map(([field,label,inputMode])=><label key={field}>{label}<span className="series-stepper"><button type="button" disabled={exercise.skipped} aria-label={`Zmniejsz ${field==="weight"?"ciężar":"powtórzenia"} serii ${index+1}`} onClick={()=>step(index,field,-1)}><Minus size={18}/></button><input disabled={exercise.skipped} aria-label={`${field==="weight"?"Ciężar":"Powtórzenia"} serii ${index+1}`} aria-describedby={bodyweight?`bodyweight-${index}`:undefined} autoComplete="off" inputMode={inputMode} type="text" value={row[field]??""} onChange={event=>change(index,field,event.target.value)} placeholder={field==="weight"?(bodyweight?"0":"kg"):""}/><button type="button" disabled={exercise.skipped} aria-label={`Zwiększ ${field==="weight"?"ciężar":"powtórzenia"} serii ${index+1}`} onClick={()=>step(index,field,1)}><Plus size={18}/></button></span></label>)}</div>
-          {bodyweight && <p id={`bodyweight-${index}`} className="bodyweight-set-hint">Masa ciała · dodatkowy ciężar opcjonalny. Puste pole = 0 kg przy zapisie serii.</p>}
-          <button type="button" className="set-confirm" disabled={exercise.skipped} aria-label={`Zatwierdź serię ${index+1}`} onClick={()=>confirm(index)}><Check size={20}/>{row.completed?"Zapisz zmiany":"Zapisz serię"}</button>
-        </> : <>{row.completed && <Check className="series-done-icon" size={18}/>}<div className="series-result"><b>Seria {index+1}</b><span>{seriesResultLabel(exercise,row)}</span><small>{row.completed?"Wykonana":"Szkic · do wykonania"}</small></div><button type="button" disabled={exercise.skipped} aria-label={`Edytuj serię ${index+1}`} onClick={()=>{if(persist(current=>selectSeries(current,index))){setEditing(keyFor(row,index));setError("");scrollTo(index);}}}><Pencil size={18}/></button><button type="button" disabled={exercise.skipped} aria-label={`Usuń serię ${index+1}`} onClick={()=>requestDelete(index)}><Trash2 size={18}/></button></>}
-      </div></Fragment>;
-    })}
-    {currentIndex<0 && restModule}
-    {!exercise.sets.length && <p className="series-all-complete">Brak serii. Dodaj serię albo przejdź do kolejnego ćwiczenia.</p>}
+    {completed.length > 0 && <section className="completed-series">
+      <button className="completed-series-toggle" type="button" aria-expanded={expanded} onClick={() => setExpanded(value=>!value)}>
+        <span>Wykonane serie ({completed.length})</span><Check size={18}/><ChevronDown size={18}/>
+      </button>
+      {expanded && <div>{completed.map(({row,index}) => listRow(row,index))}</div>}
+    </section>}
+    {otherDrafts.length > 0 && <details className="other-drafts"><summary>Pozostałe szkice ({otherDrafts.length})</summary>{otherDrafts.map(({row,index}) => listRow(row,index))}</details>}
+    {restModule}
+    {row && !exercise.skipped && <div className="series-entry set-row active" data-series-index={currentIndex} data-series-id={row.id}>
+      <div className="set-row-heading"><b>Seria {currentIndex+1}{Number(targetSets) >= currentIndex+1 ? " / "+targetSets : ""}{savedEdit ? " · edycja" : ""}</b>
+        <details className="p2-rir" key={row.id ?? currentIndex}><summary aria-label="RIR opcjonalny">RIR {String(row.rir ?? "") || "· opcjonalnie"} <ChevronDown size={14}/></summary><label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change("rir",event.target.value)}/></label></details>
+        {!savedEdit && <button type="button" className="series-delete" aria-label={"Usuń serię "+(currentIndex+1)} onClick={() => requestDelete(currentIndex)}><Trash2 size={16}/></button>}
+      </div>
+      <div className="set-fields">{[["weight",bodyweight?"Dodatkowe kg":"Ciężar (kg)","Ciężar","decimal"],["reps","Powtórzenia","Powtórzenia","numeric"]].map(([field,label,accessible,inputMode]) => <label key={field}>{label}<span className="series-stepper">
+        <button type="button" aria-label={"Zmniejsz "+accessible.toLowerCase()+" serii "+(currentIndex+1)} onClick={() => step(field,-1)}><Minus size={18}/></button>
+        <input aria-label={accessible+" serii "+(currentIndex+1)} autoComplete="off" inputMode={inputMode} type="text" value={row[field] ?? ""} onChange={event => change(field,event.target.value)} placeholder={field==="weight"&&bodyweight ? "0" : "—"}/>
+        <button type="button" aria-label={"Zwiększ "+accessible.toLowerCase()+" serii "+(currentIndex+1)} onClick={() => step(field,1)}><Plus size={18}/></button>
+      </span></label>)}</div>
+      <button type="button" className="set-confirm" aria-label={"Zatwierdź serię "+(currentIndex+1)} onClick={confirm}><Check size={20}/>{savedEdit?"Zapisz zmiany":"Zapisz serię"}</button>
+      {savedEdit && <button type="button" className="series-cancel" onClick={() => {setEditing(null);setError("");}}>Anuluj edycję</button>}
+    </div>}
+    {!exercise.skipped && !row && <button type="button" className="add-set" onClick={() => {
+      revealNext.current=true;
+      if (!persist(current => {
+        if (!canAppendSeries(current)) throw new Error("Zapisz lub usuń bieżący szkic.");
+        return appendSeries(current,previous);
+      })) revealNext.current=false;
+    }}><Plus size={18}/> Dodaj serię</button>}
     {error && !removing && <p className="form-error" role="alert">{error}</p>}
-    <button type="button" className="add-set" disabled={editing != null || !canAppendSeries(exercise)} onClick={()=>{if(persist(current => {
-      if (!canAppendSeries(current)) throw new Error("Zapisz lub usuń bieżący szkic, aby dodać następną serię.");
-      return appendSeries(current, previous);
-    })){if(document.activeElement?.tagName==="INPUT")document.activeElement.blur();}}}><Plus size={18}/> Dodaj serię</button>
-    <p className="series-add-hint">Cel planu · {targetSets??"—"} serii</p>
-    {removing && <DialogSheet labelledBy="remove-series-title" onClose={()=>{setRemoving(null);setError("");}} className="remove-series-sheet"><header className="sheet-header"><h2 id="remove-series-title">Usunąć serię {removing.number}?</h2><button type="button" className="icon-button" aria-label="Anuluj usuwanie serii" onClick={()=>{setRemoving(null);setError("");}}><X size={20}/></button></header><div className="sheet-body"><p>Usuniesz wynik lub wpisane wartości tylko z bieżącej sesji. Plan pozostanie bez zmian.</p>{error&&<p className="form-error" role="alert">{error}</p>}</div><footer className="sheet-footer"><button type="button" className="workout-menu-action session-remove-action" onClick={()=>erase(removing,true)}>Potwierdź usunięcie serii</button></footer></DialogSheet>}
+    {removing && <DialogSheet labelledBy="remove-series-title" onClose={() => setRemoving(null)} className="remove-series-sheet">
+      <header className="sheet-header"><h2 id="remove-series-title">Usunąć serię {removing.number}?</h2><button type="button" className="icon-button" aria-label="Anuluj usuwanie serii" onClick={() => setRemoving(null)}><X size={20}/></button></header>
+      <div className="sheet-body"><p>Wpisane wartości zostaną usunięte z bieżącej sesji.</p>{error && <p className="form-error" role="alert">{error}</p>}</div>
+      <footer className="sheet-footer"><button type="button" className="workout-menu-action session-remove-action" onClick={() => erase(removing,true)}>Potwierdź usunięcie serii</button></footer>
+    </DialogSheet>}
   </div>;
 }

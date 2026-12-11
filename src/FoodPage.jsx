@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, Flame, Plus, Utensils, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis, Plus, Utensils, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet.jsx";
 import { DraftDialogSheet } from "./DraftDialogSheet.jsx";
 import { SectionNav } from "./SectionNav.jsx";
@@ -13,12 +13,13 @@ function NutritionSummary({ rows, goals = {}, onGoals, title }) {
   const totals = foodTotals(rows);
   const target = goals.kcal > 0 ? goals.kcal : null;
   const amount = totals.kcal.value;
-  const fraction = target && amount != null ? Math.min(1, amount / target) : 0;
+
   return <section className="nutrition-card s2-card"><div className="nutrition-overview">
-    <span className="nutrition-ring" style={{"--goal": fraction * 100 + "%"}} aria-hidden="true"><Flame size={25}/></span>
+
     <div><h2>{title}</h2><p className="nutrition-calories"><strong>{amount == null ? "—" : foodFormat(amount)}</strong> {target != null && "/ " + foodFormat(target) + " "}kcal</p>
       {target == null ? <button className="text-button nutrition-goal-action" type="button" onClick={onGoals}>Ustaw cel kalorii</button> : amount != null && !totals.kcal.missing ? <small>{amount <= target ? "Pozostało " : "Ponad cel o "}{foodFormat(Math.abs(target - amount))} kcal</small> : <small>{totals.kcal.missing ? "Niepełny bilans kalorii" : "Brak zapisanych kalorii"}</small>}</div>
   </div>
+    {target != null && <progress aria-label="Realizacja celu kalorii" value={amount ?? 0} max={target}/>}
     <div className="nutrition-macros">{foodFields.slice(1).map(([key,title,unit]) => <div key={key}>
       <small><i/> {title}</small><strong>{foodFormat(totals[key].value)} {unit}</strong>
       {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}{totals[key].missing > 0 && <small>Dane niepełne</small>}

@@ -16,15 +16,16 @@ export function recentExerciseIds(workouts) {
 }
 
 const scopeOptions = [["all","Wszystkie"],["favourites","Ulubione"],["recent","Ostatnio używane"]];
-export function ExerciseFilters({ exercises, filters, onChange, searchLabel, scopeLabel, compact = false }) {
+export function ExerciseFilters({ exercises, filters, onChange, searchLabel, scopeLabel, compact = false, secondary = false }) {
   const categories = [...new Set(exercises.map(item => item.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));
   const equipment = [...new Set(exercises.map(item => item.equipment).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));
+  const advanced = <div className="exercise-filter-pair">
+      <label>Partia<select aria-label="Filtr partii" value={filters.category || ""} onChange={event => onChange("category",event.target.value)}><option value="">Wszystkie</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
+      {!compact && <label>Sprzęt<select aria-label="Filtr sprzętu" value={filters.equipment || ""} onChange={event => onChange("equipment",event.target.value)}><option value="">Każdy sprzęt</option>{equipment.map(value => <option key={value}>{value}</option>)}</select></label>}
+    </div>;
   return <div className="exercise-filters">
     <label className="search-box"><Search size={19}/><input aria-label={searchLabel} placeholder="Szukaj ćwiczenia…" type="search" value={filters.query || ""} onChange={event => onChange("query",event.target.value)}/></label>
     {scopeLabel && <SectionNav label={scopeLabel} options={scopeOptions} value={filters.scope || "all"} onChange={value => onChange("scope",value)}/>}
-    <div className="exercise-filter-pair">
-      <label>Partia<select aria-label="Filtr partii" value={filters.category || ""} onChange={event => onChange("category",event.target.value)}><option value="">Wszystkie</option>{categories.map(value => <option key={value}>{value}</option>)}</select></label>
-      {!compact && <label>Sprzęt<select aria-label="Filtr sprzętu" value={filters.equipment || ""} onChange={event => onChange("equipment",event.target.value)}><option value="">Każdy sprzęt</option>{equipment.map(value => <option key={value}>{value}</option>)}</select></label>}
-    </div>
+    {secondary ? <details className="lite-filters"><summary>Filtry{filters.category || filters.equipment ? " · aktywne" : ""}</summary>{advanced}</details> : advanced}
   </div>;
 }

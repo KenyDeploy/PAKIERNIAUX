@@ -38,7 +38,8 @@ await page.getByRole('dialog',{name:'Czas i przerwa',exact:true}).getByRole('but
  await page.getByRole('button',{name:'Zapisz trening',exact:true}).click();
  await page.getByText('Trening zapisany').waitFor();
  await page.reload();
- await page.getByText('Statystyki i skróty',{exact:true}).click();
+ await page.getByRole('navigation',{name:'Nawigacja główna'}).getByRole('button',{name:'Progres',exact:true}).click();
+ await page.getByRole('button',{name:'Regularność',exact:true}).click();
  assert.equal(await page.getByTestId('training-count').innerText(),'1');
  const decoded=await page.evaluate(async()=>{const image=new Image();image.src='/exercise-photos-v1-12.webp';await image.decode();return image.naturalWidth>0;});
  assert.equal(decoded,true);

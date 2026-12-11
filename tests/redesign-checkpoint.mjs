@@ -79,7 +79,6 @@ try {
     await save(1).click();
     assert.equal((await snapshot()).activeSession.exercises[0].sets[0].weight, "25");
     await shot("04-po-zapisie-przerwa");
-    await click("Dodaj serię");
     assert.equal(await page.getByLabel("Ciężar serii 2",{exact:true}).inputValue(),"25");
     await shot("05-kolejna-seria");
     await page.getByLabel("Ciężar serii 2",{exact:true}).focus();

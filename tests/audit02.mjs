@@ -202,9 +202,8 @@ try {
   await click("Zamknij edycję sesji");
   await fillSet(1,88,10,2);
   assert.equal((await read()).activeSession.exercises[0].sets[0].rir,2);
-  assert.match(await page.locator(".workout-last-result").innerText(),/serii 2/);
+  assert.match(await page.locator(".workout-last-result").innerText(),/seria 2/);
   await shot("15-zapis-i-przerwa",{top:false});
-  await click("Dodaj serię");
   const weight = page.getByLabel("Ciężar serii 2",{exact:true});
   await weight.focus();
   await page.setViewportSize({width:390,height:430});
@@ -217,9 +216,9 @@ try {
   await fillSet(2,88,10);
   await click("Ćwiczenia w sesji");await shot("17-lista-sesji");
   await dialog().getByRole("button",{name:new RegExp(pressdown.name)}).click();
-  assert.match(await page.locator(".compact-rest").innerText(),new RegExp("Przerwa po: "+name));
+  assert.match(await page.locator(".compact-rest").innerText(),new RegExp("Po: "+name));
   await shot("18-nastepne-cwiczenie");
-  await fillSet(1,5,12);await click("Dodaj serię");await fillSet(2,5,12);await click("Dodaj serię");await fillSet(3,5,12);
+  await fillSet(1,5,12);await fillSet(2,5,12);await fillSet(3,5,12);
   await click("Zakończ trening");
   assert.equal(await page.getByTestId("finish-set-count").innerText(),"5");
   assert.equal(await page.getByTestId("finish-rep-count").innerText(),"56");

@@ -72,6 +72,13 @@ export function confirmSeries(exercise, index) {
   return { ...exercise, sets, activeSetIndex: next };
 }
 
+export function confirmPlannedSeries(exercise, index, previous, goal) {
+  const completed = confirmSeries(exercise,index);
+  const count = completed.sets.filter(row => row.completed && !row.skipped).length;
+  if (exercise.sets[index].completed || activeSeriesIndex(completed) >= 0 || count >= (Number(goal) || 1)) return completed;
+  return appendSeries(completed,previous);
+}
+
 export function steppedSeriesValue(value, field, direction, weightStep = 2.5) {
   const current = String(value ?? "").trim() === "" ? 0 : number(value);
   if (!Number.isFinite(current) || current < 0 || (field === "reps" && !Number.isInteger(current))) throw new Error("Wpisz poprawną liczbę przed użyciem przycisków ±.");

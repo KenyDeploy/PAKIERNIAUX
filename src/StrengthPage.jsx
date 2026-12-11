@@ -117,7 +117,7 @@ export function StrengthPage({ exercises, workouts, favourites, selected, onSele
   return <div className="strength-page">
     <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>
     {chosen ? <StrengthDetail key={chosen.id} exercise={chosen} sessions={histories.get(String(chosen.id)) || []} onWorkout={onWorkout} onPhoto={onPhoto}/> : <>
-      <ExerciseFilters exercises={catalog} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj wyników ćwiczenia" scopeLabel="Zakres wyników" compact/>
+      <ExerciseFilters exercises={catalog} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj wyników ćwiczenia" scopeLabel="Zakres wyników" compact secondary/>
       <section className="strength-results"><h2><Dumbbell size={19}/> Wyniki ćwiczeń</h2>{withResults.length ? withResults.map(row) : <p className="empty-state">{found.length ? "W tym widoku nie ma jeszcze zapisanych wyników." : "Nie znaleziono pasujących ćwiczeń."}</p>}</section>
       {without.length > 0 && <details className="s2-card strength-catalog" open={showEmpty || Boolean(filters.query)} onToggle={event => { if (!filters.query) setShowEmpty(event.currentTarget.open); }}><summary>Ćwiczenia bez wyników ({without.length})</summary>{(showEmpty || filters.query) && <div>{without.map(row)}</div>}</details>}
       <details className="s2-card strength-catalog" onToggle={event => setShowVolume(event.currentTarget.open)}>

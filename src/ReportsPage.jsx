@@ -43,9 +43,9 @@ export function ReportsPage({ data, today, selectedWorkout }) {
       <article><Ruler size={19}/><div><h3>Pomiary</h3><p>{result.measured.length ? result.measured.at(-1).metrics.slice(0,3).map(metric => metric.label + " " + foodFormat(metric.value) + " " + metric.unit).join(" · ") : "Brak pomiarów w okresie"}</p></div></article></div>
     </section>
     <section className="p2-report-actions"><button type="button" className="primary-cta" onClick={copy}><Copy size={18} /> Kopiuj raport do GPT</button>
-      <div className="p2-grid p2-export"><button type="button" onClick={() => downloadText(markdown,`${filename}.md`,"text/markdown;charset=utf-8")}><Download size={17} /> Markdown</button>
+      <details className="lite-export"><summary>Eksport i udostępnianie</summary><div className="p2-grid p2-export"><button type="button" onClick={() => downloadText(markdown,`${filename}.md`,"text/markdown;charset=utf-8")}><Download size={17} /> Markdown</button>
         <button type="button" onClick={() => downloadText(JSON.stringify({version:1,...result},null,2),`${filename}.json`,"application/json")}><Download size={17}/> JSON</button></div>
-      {navigator.share && <button className="secondary-cta" type="button" onClick={share}><Share size={17}/> Udostępnij raport</button>}
+      {navigator.share && <button className="secondary-cta" type="button" onClick={share}><Share size={17}/> Udostępnij raport</button>}</details>
       {message && <p role="status">{message}</p>}
     </section>
     <details className="s2-card report-text" open={showText} onToggle={event => setShowText(event.currentTarget.open)}><summary>Pokaż treść raportu</summary><pre className="p2-report" tabIndex={0}>{markdown}</pre></details>

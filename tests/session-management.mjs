@@ -24,7 +24,6 @@ try {
   await page.getByRole('button',{name:'Zamknij zdjęcie'}).click();
   await page.getByRole('button',{name:'Następne ćwiczenie',exact:true}).click();
   await fillSet('25','8');
-  await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('10');
   await page.getByLabel('Powtórzenia serii 2',{exact:true}).fill('5');
   await menu('Dodaj inne ćwiczenie');
@@ -49,7 +48,6 @@ try {
   assert.deepEqual(data.plans,baseline.plans);assert.deepEqual(data.exercises,baseline.exercises);
   assert.equal(await page.getByRole('button',{name:'Dodaj serię',exact:true}).isVisible(),false);
   await fillSet('40','6');
-  await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();
   assert.equal((await snapshot()).activeSession.exercises[4].sets.length,2);
   await menu('Edytuj parametry');
   await page.getByLabel('Docelowe serie',{exact:true}).fill('4');
@@ -64,6 +62,7 @@ try {
   await page.getByRole('button',{name:'Zapisz parametry',exact:true}).click();
   assert.equal((await snapshot()).activeSession.exercises[4].sets.length,2);
   assert.equal((await snapshot()).activeSession.exercises[4].reps,10);
+  await page.getByRole('button',{name:'Wykonane serie (1)',exact:true}).click();
   await page.getByRole('button',{name:'Edytuj serię 1',exact:true}).click();
   await fillSet('40','6');
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('35');
@@ -71,6 +70,7 @@ try {
   const entered=(await snapshot()).activeSession.exercises[4].sets;
   await menu('Pomiń ćwiczenie');
   assert.ok(await page.locator('.session-skipped-banner').isVisible());
+  await page.getByRole('button',{name:'Wykonane serie (1)',exact:true}).click();
   assert.ok(await page.getByRole('button',{name:'Edytuj serię 1',exact:true}).isDisabled());
   await page.reload();
   await page.getByRole('button',{name:'Wznów rozpoczęty trening'}).click();

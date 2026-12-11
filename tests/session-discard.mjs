@@ -8,7 +8,7 @@ try {
  await page.goto(process.env.APP_URL||'http://127.0.0.1:4180');
  const data=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('pakiernia.v2.local')).data);
  const start=async(name='Góra ciała — siła')=>{await page.locator('.bottom-nav').getByRole('button',{name:'Trening',exact:true}).click();await page.locator('.plan-card').filter({hasText:name}).getByRole('button',{name:'Rozpocznij',exact:true}).click();};
- const three=async()=>{for(const n of [1,2,3]){if(n>1)await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();await page.getByLabel(`Ciężar serii ${n}`,{exact:true}).fill(String(n*10));await page.getByLabel(`Powtórzenia serii ${n}`,{exact:true}).fill('8');await page.getByRole('button',{name:`Zatwierdź serię ${n}`,exact:true}).click();}};
+ const three=async()=>{for(const n of [1,2,3]){await page.getByLabel(`Ciężar serii ${n}`,{exact:true}).fill(String(n*10));await page.getByLabel(`Powtórzenia serii ${n}`,{exact:true}).fill('8');await page.getByRole('button',{name:`Zatwierdź serię ${n}`,exact:true}).click();}};
  const review=async()=>{await page.getByRole('button',{name:'Czas treningu i opcje'}).click();await page.getByRole('dialog').getByRole('button',{name:'Zakończ trening',exact:true}).click();};
  const request=async()=>{await review();await page.getByRole('button',{name:'Odrzuć trening bez zapisu',exact:true}).click();};
  const confirmation=()=>page.getByRole('dialog',{name:'Usunąć cały rozpoczęty trening?',exact:true});
@@ -19,7 +19,7 @@ try {
  await request();await page.keyboard.press('Escape');assert.deepEqual(await data(),before);assert.equal(await page.getByRole('dialog').count(),0);
  await request();await page.locator('.sheet-backdrop').click({position:{x:2,y:2}});assert.deepEqual(await data(),before);assert.equal(await page.getByRole('dialog').count(),0);
  await review();await page.keyboard.press('Escape');assert.deepEqual(await data(),before);
- await page.reload();await page.getByRole('button',{name:'Wznów rozpoczęty trening',exact:true}).click();assert.deepEqual(await data(),before);assert.equal(await page.locator('.series-compact').count(),3);
+ await page.reload();await page.getByRole('button',{name:'Wznów rozpoczęty trening',exact:true}).click();assert.deepEqual(await data(),before);await page.getByRole('button',{name:'Wykonane serie (3)',exact:true}).click();assert.equal(await page.locator('.series-compact').count(),3);
  // Saving still has only the existing review, no new confirmation.
  await review();await page.getByRole('button',{name:'Zapisz trening',exact:true}).click();let saved=await data();assert.equal(saved.activeSession,null);assert.equal(saved.workouts.length,1);assert.equal(saved.workouts[0].id,before.activeSession.id);assert.equal(saved.workouts[0].volume,480);assert.equal(await page.getByRole('dialog').count(),0);
  await start();await three();const toDelete=await data();await request();

@@ -1,45 +1,6 @@
 /* Approved Today and session layouts. Shared surfaces use the active account theme. */
-.app-shell.pakiernia2:is(.is-home,.is-workout) {
-  background: linear-gradient(155deg,#192126 0%,var(--bg) 26%,#0b0e10 75%);
-}
-
 .app-shell.pakiernia2:is(.is-home,.is-workout) .topbar { background: var(--bg); border: 0; padding-inline: 16px; }
 .app-shell.is-home .content { padding: 3px max(16px,env(safe-area-inset-left)) calc(88px + env(safe-area-inset-bottom)) max(16px,env(safe-area-inset-right)); }
-.app-shell.is-home .brand { min-height: 44px; }
-.app-shell.is-home .brand b { font-size: 19px; letter-spacing: -.025em; }
-.app-shell.is-home .brand small { font: 650 10px/1 system-ui; letter-spacing: .12em; }
-.app-shell.is-home .bottom-nav { height: auto; min-height: 59px; background: var(--card-fill); }
-.app-shell.is-home .bottom-nav button.active { background: none; }
-.app-shell.is-home .bottom-nav button { color: var(--muted); justify-content: center; }
-.app-shell.is-home .bottom-nav button.active { color: var(--accent); }
-.home-dashboard .today-intro h1 { font-size: 25px; line-height: 1.15; letter-spacing: -.035em; }
-.today-intro p { font-size: 14px; color: var(--muted); margin-top: 4px; text-transform: capitalize; }
-.app-shell.is-home .today-plan { position: relative; isolation: isolate; overflow: hidden; padding: 14px; display: grid; gap: 12px; min-height: 165px; border-radius: 17px; border-color: var(--line); background: linear-gradient(122deg,var(--accent-soft),var(--surface) 62%,var(--bg)); }
-.today-plan-art { position: absolute; z-index: -1; inset: 0 0 32px 35%; pointer-events: none; overflow: hidden; }
-.app-shell.is-home .today-plan-art .p2-exercise-thumb { width: 100%; height: auto; border-radius: 0; display: block; opacity: .8; }
-.today-plan-art::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg,var(--surface) 0%,transparent 80%),linear-gradient(0deg,var(--surface) 0%,transparent 46%); }
-.today-plan-link { text-align: left; border: 0; background: transparent; display: grid; justify-items: start; gap: 8px; width: min(100%, 260px); min-height: 44px; }
-.today-plan-link small, .today-plan-link > span { display: flex; align-items: center; flex-wrap: wrap; gap: 5px; font-size: 13px; line-height: 1.25; }
-.today-plan-link small { padding: 4px 8px; border-radius: 7px; color: var(--accent); background: #101518ea; }
-.today-plan-link > b { font-size: 23px; line-height: 1.13; text-wrap: balance; overflow-wrap: anywhere; }
-.today-plan-link > span { color: var(--text); }
-.app-shell.pakiernia2 .dashboard-start, .app-shell.pakiernia2 .dashboard-start.secondary-cta { background: var(--action-fill); font-size: 15px; }
-.today-card { display: grid; grid-template-columns: auto minmax(0,1fr) auto; align-items: center; text-align: left; gap: 10px; min-height: 60px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 15px; background: var(--card-fill); }
-.today-card small { display: block; color: var(--muted); font-size: 12px; }
-.today-card b { display: block; font-size: 16px; margin-block: 2px; overflow-wrap: anywhere; line-height: 1.2; }
-.today-card > svg { color: var(--muted); }
-.today-goal-ring { width: 40px; aspect-ratio: 1; display: grid; place-items: center; background: conic-gradient(var(--accent) var(--goal),var(--line) 0); border-radius: 50%; }
-.today-goal-ring::before { content: ""; width: 29px; aspect-ratio: 1; border-radius: 50%; background: var(--surface); }
-.today-card-icon { width: 38px; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; color: var(--accent); background: var(--accent-soft); }
-.today-macros { display: flex; flex-wrap: wrap; column-gap: 13px; row-gap: 3px; grid-column: 2/-1; font-size: 12px; color: var(--muted); }
-.today-macros i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: #58bcec; margin-right: 4px; }
-.today-macros > span:nth-child(2) i { background: #ffc462; }
-.today-macros > span:nth-child(3) i { background: #bb9aff; }
-.today-pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
-.today-pair .today-card { gap: 6px; min-height: 86px; padding: 9px; }
-.today-pair .today-card-icon { width: 30px; border-radius: 9px; }
-.home-dashboard > details.dashboard-week { border: 1px solid var(--line); }
-.dashboard-week > summary { cursor: pointer; min-height: 44px; align-content: center; font-size: 14px; }
 
 .app-shell.is-workout .topbar { min-height: calc(53px + env(safe-area-inset-top)); padding-block: env(safe-area-inset-top) 0; gap: 8px; }
 .app-shell.is-workout .topbar > .icon-button { background: transparent; border: 0; }
@@ -86,7 +47,3 @@
 .app-shell.is-workout .workout-action-dock:not(:has(.workout-next)) { grid-template-columns: 44px 1fr; }
 .app-shell.is-workout .workout-action-dock:not(:has(.workout-next),.has-pending-series) .workout-finish { flex-direction: row; font-size: 14px; background: var(--action-fill); color: var(--on-accent); }
 .app-shell.is-workout.is-keyboard-open .workout-action-dock { display: none; }
-@media (max-width: 350px) {
-  .today-pair .today-card-icon, .today-pair .today-card > svg { display: none; }
-  .today-pair .today-card { grid-template-columns: 1fr; }
-}

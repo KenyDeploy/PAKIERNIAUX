@@ -1,14 +1,20 @@
-import { Settings2 } from "lucide-react";
-import { RestControls } from "./RestControls";
+import { useState } from "react";
+import { Ellipsis, SkipForward, Timer } from "lucide-react";
 import { formatClock } from "./trainingClock.js";
 
 export function CompactRest({ session, seconds, exerciseName, onAction, onSettings }) {
-  const other = session.restExerciseName && session.restExerciseName !== exerciseName;
+  const [error,setError]=useState(false);
+  const other=session.restExerciseName && session.restExerciseName!==exerciseName;
+  function skip() {
+    try { setError(!onAction("skip")); }
+    catch { setError(true); }
+  }
   return <section className="compact-rest is-running" aria-label="Przerwa między seriami">
-    <div className="compact-rest-heading">
-      <span>{other ? "Przerwa po: " + session.restExerciseName : "Przerwa"}{session.restPausedRemainingMs != null && " · pauza"}</span><b role="timer" aria-live="off">{formatClock(seconds)}</b>
-      <button type="button" aria-label="Ustawienia przerwy" onClick={onSettings}><Settings2 size={18}/></button>
+    <div className="lite-rest-row"><Timer size={19}/><span>{other ? "Po: "+session.restExerciseName : "Przerwa"}{session.restPausedRemainingMs!=null && " · pauza"}</span>
+      <b role="timer" aria-live="off">{formatClock(seconds)}</b>
+      <button type="button" className="icon-button" aria-label="Pomiń przerwę" onClick={skip}><SkipForward size={18}/></button>
+      <button type="button" className="icon-button" aria-label="Opcje przerwy" onClick={onSettings}><Ellipsis size={19}/></button>
     </div>
-    <RestControls session={session} onAction={onAction}/>
+    {error && <p className="form-error" role="alert">Nie zapisano zmiany przerwy.</p>}
   </section>;
 }

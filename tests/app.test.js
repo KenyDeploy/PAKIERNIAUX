@@ -22,14 +22,14 @@ test('UI saves real sets, restores a draft, updates history, chart and body chan
     await act(()=>container.querySelector('.primary-cta').click());
     await input('[aria-label="Ciężar serii 1"]','22,5');
     await input('[aria-label="Powtórzenia serii 1"]','8');
-    await click('Zatwierdź serię 1');await click('Dodaj serię');
+    await click('Zatwierdź serię 1');
     assert.equal(container.querySelectorAll('.set-row').length,1);
     let data=JSON.parse(localStorage.getItem('pakiernia.v2.local')).data;
     assert.equal(data.activeSession.exercises[0].sets[0].weight,'22,5');
     assert.equal(data.activeSession.exercises[0].sets[0].completed,true);
     await act(()=>root.unmount());root=createRoot(container);await act(()=>root.render(React.createElement(App)));
-    await act(()=>container.querySelector('.secondary-cta').click());
-    await click('Edytuj serię 1');
+    await click('Wznów rozpoczęty trening');
+    await click('Wykonane serie (1)');await click('Edytuj serię 1');
     assert.equal(container.querySelector('[aria-label="Ciężar serii 1"]').value,'22,5');
     for(let i=1;i<data.activeSession.exercises.length;i++)await click('Następne ćwiczenie');
     await click('Zakończ trening');await click('Zapisz trening');

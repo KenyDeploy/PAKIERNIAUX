@@ -55,11 +55,7 @@
 .app-shell.pakiernia2 .photo-viewer-stage .exercise-photo-expanded img { max-width: none; max-height: none; }
 .app-shell.pakiernia2 .photo-viewer-stage .exercise-photo-expanded:not(.p2-exercise-custom) img { width: 200%; height: 300%; }
 .app-shell.pakiernia2 .photo-viewer-stage .exercise-photo-expanded.p2-exercise-custom img { width: 100%; height: 100%; object-fit: contain; }
-.today-card .today-weight-delta { color: var(--accent); }
-.dashboard-secondary > summary { color: var(--muted); font-size: 14px; }
-.dashboard-secondary .dashboard-metrics { margin-bottom: 10px; }
 .app-shell.is-workout .session-progress-line { column-gap: 8px; row-gap: 0; align-items: center; }
-.session-progress-caption { grid-column: 1 / -1; color: var(--muted); font-size: 12px; margin-block: -3px 1px; }
 .session-progress-line .workout-session-picker { padding: 0 1px; color: var(--text); }
 .pakiernia2 .session-photo-settings { padding: 10px 0 6px; border-block: 1px solid var(--line); }
 .session-photo-settings h3 { font-size: 14px; }
