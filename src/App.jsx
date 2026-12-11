@@ -7,7 +7,6 @@ import {
   ChevronLeft,
   Check,
   Dumbbell,
-  History,
   LayoutDashboard,
   Plus,
   Square,
@@ -21,12 +20,12 @@ import {
   Maximize2,
   Utensils,
   ClipboardList,
-  Star,
   StickyNote,
   Ellipsis,
 } from "lucide-react";
 import "./styles.css";
 import { StrengthDetail, StrengthPage } from "./StrengthPage.jsx";
+import { ExerciseCatalogList } from "./ExerciseCatalogList.jsx";
 import { ExerciseFilters, matchesExercise, recentExerciseIds } from "./ExerciseFilters.jsx";
 import { WorkoutExerciseList } from "./WorkoutExerciseList.jsx";
 import { useRestSignal } from "./useRestSignal.js";
@@ -62,8 +61,9 @@ import { useTrainingData } from "./useTrainingData";
 import { dateKey, number, createSession, completeSession, validSet, trainingAttendance, planName, weekDates } from "./training";
 import { ExerciseVisual } from "./Visuals";
 import { DialogSheet } from "./DialogSheet";
-import { activeSeriesIndex, seriesSuggestion } from "./activeSeries.js";
-import { exerciseHistory, historySetLabel } from "./exerciseHistory.js";
+import { activeSeriesIndex } from "./activeSeries.js";
+import { exerciseHistory } from "./exerciseHistory.js";
+import { PreviousWorkout, SavedSeries } from "./ExerciseResults.jsx";
 import { ExerciseHistorySheet } from "./ExerciseHistorySheet";
 import { SessionExerciseMenu } from "./SessionExerciseMenu";
 import { SessionExerciseEditor } from "./SessionExerciseEditor";
@@ -74,6 +74,7 @@ import "./UXRefinement.css";
 import "./RedesignCheckpoint.css";
 import "./RedesignRelease.css";
 import "./GraphiteLite.css";
+import "./FinalPolish.css";
 import { WorkoutTimerSheet } from "./WorkoutTimerSheet";
 import { ExercisePhotoViewer } from "./ExercisePhotoViewer";
 import { formatClock, workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest, idleWorkoutSince, reviewWorkoutClock } from "./trainingClock.js";
@@ -316,18 +317,20 @@ export default function App() {
     else if (authMode === "signup" && !result.data.session) setAuthError("Sprawdź email, aby potwierdzić konto.");
   };
   const addPlan = () => setPlanEditor(newPlanDraft(plans, exercises));
-  const saveRest = (event, exerciseId) => {
+  const attachToPlan = (event, exerciseId) => {
     event.preventDefault();
-    const form = new FormData(event.currentTarget);
-    const seconds = Number(form.get("rest")), weightStep = Number(form.get("weightStep"));
-    const planId = form.get("attachPlan");
-    const saved = updateData(current => ({
-      ...current, exerciseNotes: { ...current.exerciseNotes, [exerciseId]: String(form.get("note") || "").trim() },
-      exercises: current.exercises.map(exercise => exercise.id === exerciseId ? { ...exercise, rest: seconds, weightStep } : exercise),
-      plans: planId ? current.plans.map(plan => String(plan.id) === planId && !plan.archived && !plan.exercises.includes(exerciseId)
-        ? { ...plan, exercises:[...plan.exercises,exerciseId] } : plan) : current.plans,
-    }));
-    if (saved) setModal(null);
+    const planId = new FormData(event.currentTarget).get("attachPlan");
+    if (!planId) return;
+    try {
+      const saved = updateData(current => {
+        const plan = current.plans.find(item => String(item.id) === planId && !item.archived);
+        if (!plan || !current.exercises.some(item => item.id === exerciseId)) throw new Error("Plan lub ćwiczenie nie są już dostępne.");
+        if (plan.exercises.some(id => String(id) === String(exerciseId))) throw new Error("Ćwiczenie jest już w tym planie.");
+        return {...current,plans:current.plans.map(item => item.id === plan.id ? {...item,exercises:[...item.exercises,exerciseId]} : item)};
+      });
+      if (saved) {setExerciseError("");setModal("rest-"+exerciseId);setNotice("Dodano ćwiczenie do planu.");}
+      else setExerciseError("Nie udało się dodać ćwiczenia. Spróbuj ponownie.");
+    } catch (cause) {setExerciseError(cause.message);}
   };
   const saveExercise = (event) => {
     event.preventDefault();
@@ -335,9 +338,12 @@ export default function App() {
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") || "").trim();
     if (!name) { setExerciseError("Podaj nazwę ćwiczenia."); return; }
-    const updated = { ...exerciseEditor, name, category: form.get("category"), equipment: form.get("equipment") };
-    const saved = updateData(current => ({ ...current, exercises: current.exercises.map(exercise => exercise.id === updated.id ? updated : exercise) }));
+    const rest = Number(form.get("rest")), weightStep = Number(form.get("weightStep"));
+    if (!Number.isInteger(rest) || rest < 0 || rest > 3600 || !Number.isFinite(weightStep) || weightStep < .05 || weightStep > 100) {setExerciseError("Sprawdź długość przerwy i skok ciężaru.");return;}
+    const updated = { name, category: form.get("category"), equipment: form.get("equipment"), rest, weightStep, customPhoto: exerciseEditor.customPhoto };
+    const saved = updateData(current => ({ ...current, exerciseNotes:{...current.exerciseNotes,[exerciseEditor.id]:String(form.get("note") || "").trim()}, exercises: current.exercises.map(exercise => exercise.id === exerciseEditor.id ? {...exercise,...updated} : exercise) }));
     if (!saved) { setExerciseError("Nie udało się zapisać. Zwolnij miejsce na urządzeniu lub usuń zdjęcie i spróbuj ponownie."); return; }
+    setModal("rest-"+exerciseEditor.id);
     setExerciseEditor(null);
   };
   const toggleTrainingDay = day => {
@@ -397,9 +403,6 @@ export default function App() {
   const totals = sessionTotals(activeSession);
   const workoutProgress = sessionProgress(activeSession);
   const pendingSeries = currentExercise ? activeSeriesIndex(currentExercise) : -1;
-  const previousSeriesIndex = pendingSeries < 0 ? currentExercise?.sets.length ?? 0 : pendingSeries;
-  const previousSeries = currentExercise && seriesSuggestion(currentExercise,previousExercise?.sets || [],previousSeriesIndex);
-  const nextSeriesRelevant = currentExercise && !currentExercise.skipped && (pendingSeries >= 0 || currentExercise.sets.length > 0);
   const completedSetCount = totals.sets;
   const filledSetCount = totals.sets + totals.drafts;
   const changeWater = amount => update("waterByDate", current => ({ ...current, [today]: Math.max(0, Number(((current[today] || 0) + amount).toFixed(1))) }));
@@ -479,7 +482,7 @@ export default function App() {
                   </button>
                   {(last || plan.duration) && <p>{[plan.duration ? "Szac. " + plan.duration : "", last ? "Ostatnio " + displayDate(last.completedAt) : ""].filter(Boolean).join(" · ")}</p>}
                   {!plan.archived && <button
-                    className="plan-start"
+                    className="plan-start plan-start-lite"
                     onClick={() => openWorkout(plan)}
                   >
                     <Zap size={15} fill="currentColor" /> {activeSession ? "Wznów" : "Rozpocznij"}
@@ -504,34 +507,9 @@ export default function App() {
                 <Plus size={20} />
               </button>
             </div>
-            <details className="catalog-tools"><summary>Własne ćwiczenia i uzupełnianie bazy</summary><p>Użyj +, aby dodać własne ćwiczenie. Możesz też przywrócić usunięte pozycje z bazy startowej.</p><button type="button" className="secondary-cta" onClick={() => { setExercises(current => [...current, ...defaultData.exercises.filter(item => !current.some(e => e.id === item.id || e.name === item.name))]); setNotice("Baza uzupełniona o brakujące ćwiczenia."); }}>Uzupełnij bazę ćwiczeń</button></details>
-            <ExerciseFilters exercises={exercises} filters={catalogFilters} onChange={(key,value) => catalogSetters[key](value)} searchLabel="Szukaj ćwiczenia" scopeLabel="Zakres katalogu" secondary/>
-            <div className="catalog-filters"><span>{filteredExercises.length} wyników</span><button type="button" className="catalog-density" aria-pressed={compactCatalog} onClick={() => setCompactCatalog(value => !value)}>Kompaktowa lista</button></div>
-            <div className={`exercise-list premium-catalog${compactCatalog?" is-compact":""}`}>
-              {[...new Set(filteredExercises.map(e => e.category))].map(group => <section className="exercise-group" key={group}><div className="exercise-group-heading"><h2>{group === "Klatka" ? "Klatka piersiowa" : group}</h2><span>{filteredExercises.filter(e => e.category === group).length} ćwiczeń</span></div>{filteredExercises.filter(e => e.category === group).map((exercise) => (
-                <div className="p2-catalog-row" key={exercise.id}><section
-                  className="exercise-row" role="button" tabIndex={0} aria-label={`Szczegóły: ${exercise.name}`} onKeyDown={event=>{if(event.key==="Enter" || event.key===" "){event.preventDefault();setModal(`rest-${exercise.id}`);}}}
-                  key={exercise.id}
-                  onClick={() => setModal(`rest-${exercise.id}`)}
-                >
-                  <ExerciseThumb exercise={exercise} decorative />
-                  <div>
-                    <span className="exercise-open">{exercise.name}</span>
-                    <small>
-                      {exercise.category} · {exercise.equipment} ·{" "}
-                      {exercise.sets} serie × {exercise.reps} · przerwa{" "}
-                      {Math.floor(exercise.rest / 60)}:
-                      {String(exercise.rest % 60).padStart(2, "0")}
-                    </small>
-                  </div>
-                  <ChevronRight size={18} aria-hidden="true"/>
-                </section><button type="button" className="icon-button" aria-label={`Ulubione: ${exercise.name}`} aria-pressed={favourite(exercise.id)}
-                  onClick={() => toggleFavourite(exercise.id)}><Star size={18} fill={favourite(exercise.id) ? "currentColor" : "none"} /></button></div>
-              ))}</section>)}
-              {filteredExercises.length === 0 && (
-                <div className="empty-state">Nie znaleziono ćwiczeń.</div>
-              )}
-            </div>
+            <ExerciseFilters exercises={exercises} filters={catalogFilters} onChange={(key,value) => catalogSetters[key](value)} searchLabel="Szukaj ćwiczenia" scopeLabel="Zakres katalogu" secondary
+              extraFilters={<button type="button" className="catalog-density" aria-pressed={compactCatalog} onClick={() => setCompactCatalog(value => !value)}>Kompaktowa lista</button>}/>
+            <ExerciseCatalogList exercises={filteredExercises} favourites={data.exerciseFavourites} toggleFavourite={toggleFavourite} compact={compactCatalog} onChoose={exercise => setModal("rest-"+exercise.id)}/>
           </>
         )}
         {tab === "workout" && activeSession && !currentExercise && <section className="card empty-session"><h1>Trening bez ćwiczeń</h1><p>Dodaj ćwiczenie z bazy lub zakończ sesję przez podsumowanie.</p><button type="button" className="primary-cta" onClick={() => setWorkoutPanel("add")}><Plus size={20} /> Dodaj inne ćwiczenie</button><button type="button" className="workout-menu-action" onClick={openFinishReview}>Zakończ trening</button></section>}
@@ -556,7 +534,7 @@ export default function App() {
             </div>
             </div></div>
             {skipOffer != null && currentExercise.id !== skipOffer && <div className="workout-skip-offer" role="status"><span>Pominięto: {activeSession.exercises.find(e => e.id === skipOffer)?.name}.</span><button type="button" onClick={undoSkipped}>Cofnij</button></div>}
-            <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><span><small>{nextSeriesRelevant && pendingSeries >= 0 ? (previousSeries?.historical ? "Poprzedni trening · seria " : "Odniesienie · seria ") + (previousSeriesIndex + 1) : "Historia ćwiczenia"}</small><b>{nextSeriesRelevant && previousSeries ? historySetLabel(previousSeries.row) + (previousSeries.historical ? "" : " · ostatnia z tej sesji") : "Zobacz zapisane serie"}</b></span><History size={21}/></button>
+            <PreviousWorkout key={currentExercise.id} session={previousExercise} matchingNumber={pendingSeries >= 0 && !currentExercise.skipped ? pendingSeries+1 : undefined} onHistory={() => setWorkoutPanel("strength")}/>
             <section className="current-exercise session-series" aria-label="Twoje serie">
               {currentExercise.skipped && <p className="session-skipped-banner" role="status">Ćwiczenie pominięte. Jego serie nie trafią do wyniku treningu.</p>}
               <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets}
@@ -711,6 +689,9 @@ export default function App() {
             <label>Nazwa ćwiczenia<input name="name" defaultValue={exerciseEditor.name} required /></label>
             <label>Partia<select name="category" aria-label="Partia" defaultValue={exerciseEditor.category}>{[...new Set([exerciseEditor.category, "Klatka", "Plecy", "Nogi", "Barki", "Biceps", "Triceps", "Brzuch"])].filter(Boolean).map(item => <option key={item}>{item}</option>)}</select></label>
             <label>Sprzęt<select name="equipment" aria-label="Sprzęt" defaultValue={exerciseEditor.equipment}>{[...new Set([exerciseEditor.equipment, "Hantle", "Sztanga", "Wyciąg", "Masa ciała", "Maszyna", "Suwnica Smitha"])].filter(Boolean).map(item => <option key={item}>{item}</option>)}</select></label>
+            <div className="p2-grid"><label>Przerwa (sekundy)<input name="rest" type="number" inputMode="numeric" min="0" max="3600" required defaultValue={exerciseEditor.rest ?? 90}/></label>
+            <label>Skok ciężaru (kg)<input name="weightStep" type="number" inputMode="decimal" min=".05" max="100" step="any" required defaultValue={exerciseEditor.weightStep ?? 2.5}/></label></div>
+            <label>Stała notatka<textarea name="note" defaultValue={data.exerciseNotes?.[exerciseEditor.id] || ""}/></label>
             <ExercisePhotoField value={exerciseEditor.customPhoto} onChange={customPhoto => setExerciseEditor(current => ({ ...current, customPhoto }))} onBusy={setPhotoBusy} />
             <details className="exercise-more-options"><summary>Więcej opcji</summary><button type="button" className="danger-action" onClick={() => { if (window.confirm("Usunąć ćwiczenie z bazy i planów? Zapisane treningi pozostaną w historii.")) deleteExercise(exerciseEditor.id); }}>Usuń ćwiczenie</button></details>
             {exerciseError && <p className="form-error" role="alert">{exerciseError}</p>}
@@ -727,38 +708,45 @@ export default function App() {
           if (!exercise) return null;
           const history = exerciseHistory(workouts, exercise.id);
           const previous = history[0];
-          const loads = history.flatMap(row => row.sets.map(set => set.weight)).filter(weight => weight != null);
-          const best = loads.length ? Math.max(...loads) : null;
           return (
-            <DialogSheet labelledBy="catalog-detail-title" onClose={() => setModal(null)} onSubmit={event => saveRest(event,exercise.id)} className="catalog-detail-sheet">
+            <DialogSheet labelledBy="catalog-detail-title" onClose={() => setModal(null)} className="catalog-detail-sheet">
               <header className="sheet-header"><h2 id="catalog-detail-title">{exercise.name}</h2><IconButton label="Zamknij" onClick={() => setModal(null)}><X size={20}/></IconButton></header>
               <div className="sheet-body">
-                <ExerciseVisual exercise={exercise}/>
-                <button type="button" className="secondary-cta" onClick={() => { setDetailPhoto(exercise); setModal(null); }}><Maximize2 size={17}/> Powiększ zdjęcie</button>
-                <div className="p2-grid"><button type="button" className="secondary-cta" aria-pressed={favourite(exercise.id)} onClick={() => toggleFavourite(exercise.id)}><Star size={16}/> {favourite(exercise.id) ? "Zapisane w ulubionych" : "Dodaj do ulubionych"}</button>
-                  <button type="button" className="secondary-cta" onClick={() => openStrength(exercise.id)}>Historia i wykres</button></div>
-                {previous && <div><small>Ostatnio {displayDate(previous.date)}</small><p>{previous.sets.map(historySetLabel).join(" · ")}</p></div>}
-                {best != null && <p>Największy zapisany ciężar <b>{displayNumber(best)} kg</b></p>}
-                <button type="button" className="secondary-cta" onClick={() => openExerciseEditor(exercise)}><Pencil size={16} />Edytuj ćwiczenie i zdjęcie</button>
-                <label>Dodaj do istniejącego planu<select name="attachPlan" defaultValue=""><option value="">Wybierz plan</option>
-                  {availablePlans.filter(plan => !plan.exercises.includes(exercise.id)).map(plan => <option key={plan.id} value={plan.id}>{planName(plan.name)}</option>)}</select></label>
-                <label>
-                  Przerwa między seriami
-                  <input name="rest" type="number" inputMode="numeric" min="0" max="3600" required defaultValue={exercise.rest} />
-                </label>
-                <label>Skok ciężaru (kg)<input name="weightStep" type="number" inputMode="decimal" min=".05" max="100" step="any" defaultValue={exercise.weightStep ?? 2.5} required/></label>
-                <label>Stała notatka<textarea name="note" defaultValue={data.exerciseNotes?.[exercise.id] || ""}/></label>
+                <button type="button" className="catalog-detail-photo" aria-label="Powiększ zdjęcie" onClick={() => {setDetailPhoto(exercise);setModal(null);}}><ExerciseVisual exercise={exercise}/><Maximize2 size={18}/></button>
+                <section className="catalog-latest"><h3>Ostatnie wyniki</h3>{previous ? <><small>{displayDate(previous.date)}</small><SavedSeries session={previous}/></> : <p className="muted">Brak zapisanych treningów tego ćwiczenia.</p>}</section>
+                <button type="button" className="secondary-cta" onClick={() => openStrength(exercise.id)}>Historia i wykres <ChevronRight size={17}/></button>
+                <div className="catalog-detail-actions"><button type="button" className="text-button" aria-pressed={favourite(exercise.id)} onClick={() => toggleFavourite(exercise.id)}>{favourite(exercise.id) ? "Zapisane w ulubionych" : "Dodaj do ulubionych"}</button>
+                <button type="button" className="text-button" onClick={() => openExerciseEditor(exercise)}><Pencil size={16}/> Edytuj ćwiczenie i zdjęcie</button></div>
               </div>
-              <footer className="sheet-footer"><button className="primary-cta" type="submit"><Check size={18}/> Zapisz szczegóły</button></footer>
+              <footer className="sheet-footer"><button type="button" className="primary-cta" onClick={() => {setExerciseError("");setModal("attach-"+exercise.id);}}><Plus size={18}/> Dodaj do planu</button></footer>
             </DialogSheet>
           );
         })()}
+      {typeof modal === "string" && modal.startsWith("attach-") && (() => {
+        const exercise = exercises.find(item => String(item.id) === modal.slice(7));
+        if (!exercise) return null;
+        const options = availablePlans.filter(plan => !plan.exercises.some(id => String(id) === String(exercise.id)));
+        const back = () => {setExerciseError("");setModal("rest-"+exercise.id);};
+        return <DialogSheet labelledBy="attach-exercise-title" onClose={back} onSubmit={event => attachToPlan(event,exercise.id)} className="p2-form">
+          <header className="sheet-header"><h2 id="attach-exercise-title">Dodaj do planu</h2><IconButton label="Wróć do szczegółów" onClick={back}><X size={20}/></IconButton></header>
+          <div className="sheet-body">{options.length ? <label>Wybierz plan<select name="attachPlan" defaultValue="" required><option value="" disabled>Wybierz plan</option>{options.map(plan => <option value={plan.id} key={plan.id}>{planName(plan.name)}</option>)}</select></label> : <p>Brak aktywnych planów bez tego ćwiczenia.</p>}{exerciseError && <p className="form-error" role="alert">{exerciseError}</p>}</div>
+          {options.length > 0 && <footer className="sheet-footer"><button className="primary-cta" type="submit">Dodaj do wybranego planu</button></footer>}
+        </DialogSheet>;
+      })()}
       {modal === "exercise" && <DialogSheet labelledBy="add-exercise-title" onClose={() => setModal(null)} onSubmit={addExercise} className="exercise-sheet">
         <header className="sheet-header"><h2 id="add-exercise-title">Dodaj ćwiczenie</h2><IconButton label="Zamknij" onClick={() => setModal(null)}><X size={18} /></IconButton></header>
         <div className="sheet-body">
           <label>Nazwa ćwiczenia<input value={newExercise.name} onChange={event => setNewExercise(current => ({ ...current, name: event.target.value }))} placeholder="np. Wznosy bokiem" required /></label>
           <label>Partia<select aria-label="Partia" value={newExercise.category} onChange={event => setNewExercise(current => ({ ...current, category: event.target.value }))}>{["Klatka", "Plecy", "Nogi", "Barki", "Biceps", "Triceps", "Brzuch"].map(item => <option key={item}>{item}</option>)}</select></label>
           <label>Sprzęt<select aria-label="Sprzęt" value={newExercise.equipment} onChange={event => setNewExercise(current => ({ ...current, equipment: event.target.value }))}>{["Hantle", "Sztanga", "Wyciąg", "Masa ciała", "Maszyna", "Suwnica Smitha"].map(item => <option key={item}>{item}</option>)}</select></label>
+          <details className="catalog-own-tools"><summary>Własne ćwiczenia i uzupełnianie bazy</summary>
+            {exercises.filter(item => !defaultData.exercises.some(entry => String(entry.id) === String(item.id))).map(exercise => <button key={exercise.id} type="button" className="secondary-cta" onClick={() => openExerciseEditor(exercise)}><Pencil size={16}/>{exercise.name}</button>)}
+            <button type="button" className="secondary-cta" onClick={() => {
+              const saved = setExercises(current => [...current,...defaultData.exercises.filter(item => !current.some(row => String(row.id) === String(item.id) || row.name === item.name))]);
+              if (saved) {setExerciseError("");setNotice("Baza uzupełniona o brakujące ćwiczenia.");setModal(null);}
+              else setExerciseError("Nie udało się uzupełnić bazy.");
+            }}>Uzupełnij bazę ćwiczeń</button>
+          </details>
           <ExercisePhotoField value={newExercise.customPhoto} onChange={customPhoto => setNewExercise(current => ({ ...current, customPhoto }))} onBusy={setPhotoBusy} />
           {exerciseError && <p className="form-error" role="alert">{exerciseError}</p>}
         </div>

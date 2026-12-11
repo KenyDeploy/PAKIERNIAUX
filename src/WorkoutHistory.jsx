@@ -64,6 +64,12 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     if (row) {setEntry(row);setMode("details");setError("");}
     onSelectionHandled();
   },[selectedWorkout]);
+  const countsByDay = new Map();
+  for (const workout of data.workouts) {
+    const day = dateKey(workout.completedAt);
+    countsByDay.set(day,(countsByDay.get(day) || 0)+1);
+  }
+  const timeFor = workout => new Date(workout.completedAt).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"});
   const durations = data.workouts.map(durationForStats).filter(value => value != null);
   const monthVolume = data.workouts.filter(workout => dateKey(workout.completedAt).slice(0, 7) === today.slice(0, 7))
     .reduce((sum, workout) => sum + Number(workout.volume || 0), 0);
@@ -114,7 +120,7 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     {error && !entry && <p className="form-error" role="alert">{error}</p>}
     {!rows.length && <div className="empty-state">Brak wpisów w tym widoku.</div>}
     <div className="history-list">{rows.map(row => <article className="history-row" key={row.id}>
-      <time className="history-entry-date" dateTime={row.date}>{dateLabel(row.date)}</time>
+      <time className="history-entry-date" dateTime={row.date}>{dateLabel(row.date)}{row.workout && countsByDay.get(row.date)>1 && <span className="history-time"> · {timeFor(row.workout)}</span>}</time>
       <div className="history-entry-content"><h2>{row.title}</h2>
         {row.workout ? <p>{durationLabel(row.workout)} · {row.workout.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => set.completed && !set.skipped).length,0)} serii</p> : <p>Wpis z kalendarza · bez danych o seriach, czasie i objętości</p>}
       </div>
@@ -133,7 +139,7 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     {entry && mode !== "edit" && <DialogSheet labelledBy="history-sheet-title" onClose={close}>
       <Header title={mode === "remove" ? "Usunąć wpis?" : entry.title} close={close} />
       <div className="sheet-body">{mode === "remove" ? <p>Przywrócisz go z kosza w historii.</p> : <>
-        <p>{dateLabel(entry.date)}{entry.workout && ` · ${durationLabel(entry.workout)}`}</p>
+        <p>{dateLabel(entry.date)}{entry.workout && countsByDay.get(entry.date)>1 && " · "+timeFor(entry.workout)}{entry.workout && ` · ${durationLabel(entry.workout)}`}</p>
         {entry.workout?.note && <p>{entry.workout.note}</p>}
         {entry.workout?.exercises.map(exercise => <div key={exercise.id} className="history-result"><strong>{exercise.name}</strong>
           <p>{exercise.sets.map(set => seriesResultLabel(exercise, set)).join(" · ")}</p></div>)}

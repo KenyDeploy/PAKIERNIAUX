@@ -3,6 +3,7 @@ import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
 import { DraftDialogSheet } from "./DraftDialogSheet";
 import { formChanged, planFormValues, savePlanDraft } from "./formDrafts.js";
 import { ExerciseFilters, matchesExercise } from "./ExerciseFilters.jsx";
+import { ExerciseCatalogList } from "./ExerciseCatalogList.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import "./PlanEditor.css";
 
@@ -72,11 +73,8 @@ export function PlanEditor({ plan, isNew, exercises, favourites, recent, onPersi
       })}</div>
       <button type="button" className="secondary-cta" onClick={() => setPicking(!picking)} aria-expanded={picking}><Plus size={16}/> Dodaj ćwiczenie z bazy</button>
       {picking && <>
-        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do planu" scopeLabel="Zakres katalogu planu"/>
-        <div className="session-exercise-picker" aria-label="Wyniki katalogu planu">{available.map(exercise =>
-          <button type="button" key={exercise.id} aria-label={"Dodaj do planu: " + exercise.name} onClick={() => {
-            change("exercises",[...draft.exercises,exercise.id]); setPicking(false);
-          }}><ExerciseThumb exercise={exercise} decorative/><span>{exercise.name}<small>{exercise.category} · {exercise.equipment}</small></span></button>)}{!available.length && <p className="empty-state">Brak pasujących ćwiczeń do dodania.</p>}</div>
+        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do planu" scopeLabel="Zakres katalogu planu" secondary/>
+        <div className="session-exercise-picker"><ExerciseCatalogList label="Wyniki katalogu planu" action="Dodaj do planu" exercises={available} onChoose={exercise => {change("exercises",[...draft.exercises,exercise.id]);setPicking(false);}}/></div>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>

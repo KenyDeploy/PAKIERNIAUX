@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
 import { validSet } from "./training.js";
-import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, removeSeries, selectSeries, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
+import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, removeSeries, selectSeries, seriesSuggestion, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
 import { DialogSheet } from "./DialogSheet";
 import { confirmationRow, isBodyweightExercise, seriesResultLabel } from "./workoutSession.js";
 import "./ActiveSetEditor.css";
@@ -18,6 +18,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
   const source = exercise.sets[currentIndex];
   const row = source && editing ? {...source,...editing.values} : source;
   const bodyweight = isBodyweightExercise(exercise);
+  const suggestion = !editing && row && (row.weightSuggested || row.repsSuggested) ? seriesSuggestion(exercise,previous,currentIndex) : null;
   const completed = exercise.sets.map((row,index) => ({row,index})).filter(({row}) => row.completed && !row.skipped);
   const savedEdit = Boolean(editing && source?.completed);
   const persist = transform => {
@@ -113,6 +114,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
         <details className="p2-rir" key={row.id ?? currentIndex}><summary aria-label="RIR opcjonalny">RIR {String(row.rir ?? "") || "· opcjonalnie"} <ChevronDown size={14}/></summary><label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change("rir",event.target.value)}/></label></details>
         {!savedEdit && <button type="button" className="series-delete" aria-label={"Usuń serię "+(currentIndex+1)} onClick={() => requestDelete(currentIndex)}><Trash2 size={16}/></button>}
       </div>
+      {suggestion && <p className="series-suggestion">Sugestia {suggestion.historical ? "z poprzedniego treningu" : "z ostatniej zatwierdzonej serii tej sesji"}{!row.weightSuggested || !row.repsSuggested ? " · pozostałe podpowiedziane wartości" : ""}</p>}
       <div className="set-fields">{[["weight",bodyweight?"Dodatkowe kg":"Ciężar (kg)","Ciężar","decimal"],["reps","Powtórzenia","Powtórzenia","numeric"]].map(([field,label,accessible,inputMode]) => <label key={field}>{label}<span className="series-stepper">
         <button type="button" aria-label={"Zmniejsz "+accessible.toLowerCase()+" serii "+(currentIndex+1)} onClick={() => step(field,-1)}><Minus size={18}/></button>
         <input aria-label={accessible+" serii "+(currentIndex+1)} autoComplete="off" inputMode={inputMode} type="text" value={row[field] ?? ""} onChange={event => change(field,event.target.value)} placeholder={field==="weight"&&bodyweight ? "0" : "—"}/>

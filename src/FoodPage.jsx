@@ -47,7 +47,7 @@ function MealForm({ item, day, template, quick, onSave, onClose }) {
         <label>Nazwa<input name="name" required maxLength={140} value={values.name || ""} onChange={change}/></label>
         {foodFields.slice(0, more ? 4 : 1).map(([id,label,unit]) => <label key={id}>{label} ({unit})
           <input name={id} type="number" inputMode="decimal" step="any" min="0" value={values[id] ?? ""} onChange={change} /></label>)}
-        {!more && <button className="secondary-cta" type="button" onClick={() => setMore(true)}>Dodaj makro i notatkę</button>}
+        {!more && <button className="text-button meal-more" type="button" aria-expanded={more} onClick={() => setMore(true)}>Dodaj makro i notatkę</button>}
         {!template && <div className="p2-grid"><label>Data<input name="date" type="date" value={values.date} onChange={change} required /></label>
           <label>Godzina<input name="time" type="time" value={values.time} onChange={change} required /></label></div>}
         {more && <label>Notatka<textarea name="note" value={values.note ?? ""} onChange={change}/></label>}

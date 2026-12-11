@@ -1,5 +1,6 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ChevronRight, Dumbbell, History, TrendingUp } from "lucide-react";
+import { SavedSeries } from "./ExerciseResults.jsx";
 import { ExerciseFilters, matchesExercise, recentExerciseIds } from "./ExerciseFilters.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { SectionNav } from "./SectionNav.jsx";
@@ -50,6 +51,7 @@ export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto }) {
         <article className="s2-card"><small>{best ? `Rekord przy ${comparableReps} powt.` : "Rekord obciążenia"}</small><strong>{best ? historySetLabel(best) : "Brak zapisu"}</strong>
           {previous && <small className="strength-delta">{delta > 0 ? "+" : ""}{format(delta)} kg · względem {dateLabel(previous.time)}{latestComparable.time !== latest.date ? ` (wynik z ${dateLabel(latestComparable.time)})` : ""}</small>}</article>
       </div>
+      <section className="strength-latest"><h3>Serie z ostatniego treningu</h3><SavedSeries session={latest}/></section>
       <section className="s2-card chart-panel strength-chart"><h3>Progres ćwiczenia</h3>
         <SectionNav label="Metryka siły" options={allowEstimate ? [...metrics,["1rm","Szac. 1RM"]] : metrics} value={currentMetric} onChange={setMetric}/>
         <SectionNav label="Zakres wykresu" options={rangeOptions} value={range} onChange={setRange}/>
@@ -108,10 +110,10 @@ export function StrengthPage({ exercises, workouts, favourites, selected, onSele
   }
   function row(item) {
     const last = histories.get(String(item.id))?.[0];
-    const best = last ? bestLoad(last.sets) || last.sets.at(-1) : null;
+    const lastSet = last?.sets.at(-1);
     return <button type="button" className="s2-card strength-row" key={item.id} onClick={() => select(item.id)}>
       <ExerciseThumb exercise={item} decorative/><span><b>{item.name}</b>
-      {last ? <><small>{dateLabel(last.date)} · {best.weight > 0 ? "Najcięższa seria sesji" : "Ostatnia seria"}</small><strong>{historySetLabel(best)}</strong></> : <small>{item.category} · Brak wyników</small>}</span><ChevronRight size={19}/>
+      {last ? <><small>{dateLabel(last.date)} · ostatnia seria</small><strong>{historySetLabel(lastSet)}</strong></> : <small>{item.category} · Brak wyników</small>}</span><ChevronRight size={19}/>
     </button>;
   }
   return <div className="strength-page">

@@ -202,7 +202,7 @@ try {
   await click("Zamknij edycję sesji");
   await fillSet(1,88,10,2);
   assert.equal((await read()).activeSession.exercises[0].sets[0].rir,2);
-  assert.match(await page.locator(".workout-last-result").innerText(),/seria 2/);
+  assert.match(await page.locator(".previous-workout").innerText(),/Seria 2/);
   await shot("15-zapis-i-przerwa",{top:false});
   const weight = page.getByLabel("Ciężar serii 2",{exact:true});
   await weight.focus();
@@ -216,7 +216,7 @@ try {
   await fillSet(2,88,10);
   await click("Ćwiczenia w sesji");await shot("17-lista-sesji");
   await dialog().getByRole("button",{name:new RegExp(pressdown.name)}).click();
-  assert.match(await page.locator(".compact-rest").innerText(),new RegExp("Po: "+name));
+  assert.match(await page.locator(".compact-rest").innerText(),new RegExp("Przerwa po: "+name));
   await shot("18-nastepne-cwiczenie");
   await fillSet(1,5,12);await fillSet(2,5,12);await fillSet(3,5,12);
   await click("Zakończ trening");

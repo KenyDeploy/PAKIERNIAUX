@@ -92,6 +92,7 @@ await page.getByRole('dialog',{name:'Czas i przerwa'}).getByRole('button',{name:
  await dialog.getByRole('button',{name:'Zapisz zmiany',exact:true}).click();
  saved=await cache();const updated=saved.exercises.find(e=>e.id===custom.id);
  assert.equal(updated.name,'Moje poprawione ćwiczenie');assert.notEqual(updated.customPhoto,initialPhoto);
+ await page.getByRole('dialog',{name:updated.name,exact:true}).getByRole('button',{name:'Zamknij',exact:true}).click();
  await page.setViewportSize({width:390,height:844});
  await nav('Plany');await page.getByRole('button',{name:'Utwórz nowy plan'}).click();
  await page.getByLabel('Nazwa planu').fill('Plan ze swoim zdjęciem');

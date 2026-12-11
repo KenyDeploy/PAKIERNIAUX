@@ -25,12 +25,12 @@ export function createSession(plan, exercises, workouts, now = Date.now()) {
     id: crypto.randomUUID(), plan: { ...plan, exercises: selected.map(e => e.id) },
     startedAt: now, lastActivityAt: now, index: 0,
     exercises: selected.map(exercise => {
-      const last = lastExercise(workouts, exercise.id)?.sets.filter(s => s.completed && !s.skipped) || [];
+      const last = lastExercise(workouts, exercise.id)?.sets.find((row,index) => (row.seriesNumber ?? index + 1) === 1 && row.completed && !row.skipped && Number.isInteger(number(row.reps)) && number(row.reps)>0);
       const target = plan.targets?.[exercise.id] || exercise;
       return { ...exercise, targetSets: target.sets || 3, reps: target.reps, rest: target.rest ?? 90,
         ...(target.repsMax ? { repsMax: target.repsMax } : {}),
-        sets: [{ id: crypto.randomUUID(), weight: String(last[0]?.weight ?? ""),
-          reps: String(last[0]?.reps ?? target.reps ?? 10), ...(last[0] ? { weightSuggested: true } : {}), repsSuggested: true, completed: false }] };
+        sets: [{ id: crypto.randomUUID(), weight: String(last?.weight ?? ""),
+          reps: String(last?.reps ?? target.reps ?? 10), ...(last?.weight != null && String(last.weight).trim() ? { weightSuggested: true } : {}), repsSuggested: true, completed: false }] };
     }),
   };
 }

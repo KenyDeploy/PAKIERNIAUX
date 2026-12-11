@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet";
 import { ExerciseFilters, matchesExercise } from "./ExerciseFilters.jsx";
+import { ExerciseCatalogList } from "./ExerciseCatalogList.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { hasSessionSets, sessionTargets } from "./sessionActions.js";
 import "./ExerciseSessionPanels.css";
@@ -34,13 +35,8 @@ export function SessionExerciseEditor({ mode, session, exercise, exercises, favo
       <p className="session-only-hint">Tylko bieżący trening. Oryginalny plan pozostaje bez zmian.</p>
       {mode === "replace" && <div className="session-current-exercise"><small>Zastępowane ćwiczenie</small><b>{exercise.name}</b></div>}
       {!selected ? <>
-        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do sesji" scopeLabel="Zakres katalogu sesji"/>
-        <div className="session-exercise-picker">{filtered.map(entry => {
-          const existing = session.exercises.some(e => e.id === entry.id);
-          return <button type="button" key={entry.id} disabled={existing} onClick={() => choose(entry)} aria-label={`Wybierz: ${entry.name}`}>
-            <ExerciseThumb exercise={entry} decorative/><span><b>{entry.name}</b><small>{entry.category} · {existing ? "Już w treningu" : entry.equipment}</small></span>
-          </button>;
-        })}{!filtered.length && <p className="empty-state">Brak pasujących ćwiczeń. Zmień wyszukiwanie lub kategorię.</p>}</div>
+        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do sesji" scopeLabel="Zakres katalogu sesji" secondary/>
+        <div className="session-exercise-picker"><ExerciseCatalogList exercises={filtered} onChoose={choose} action="Wybierz" isUnavailable={entry => session.exercises.some(row => row.id===entry.id)}/></div>
       </> : <>
         {mode !== "parameters" && <button type="button" className="workout-menu-action" onClick={() => { setSelected(null); setConfirmed(false); }}><ArrowLeft size={20} /> Wybierz inne ćwiczenie</button>}
         <div className="session-selected"><ExerciseThumb exercise={selected} decorative/><h3>{selected.name}</h3></div>

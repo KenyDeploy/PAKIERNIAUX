@@ -1,4 +1,4 @@
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import { SectionNav } from "./SectionNav.jsx";
 
 export function matchesExercise(exercise, { query = "", category, equipment, scope }, favourites = {}, recent = new Set()) {
@@ -16,7 +16,7 @@ export function recentExerciseIds(workouts) {
 }
 
 const scopeOptions = [["all","Wszystkie"],["favourites","Ulubione"],["recent","Ostatnio używane"]];
-export function ExerciseFilters({ exercises, filters, onChange, searchLabel, scopeLabel, compact = false, secondary = false }) {
+export function ExerciseFilters({ exercises, filters, onChange, searchLabel, scopeLabel, compact = false, secondary = false, extraFilters }) {
   const categories = [...new Set(exercises.map(item => item.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));
   const equipment = [...new Set(exercises.map(item => item.equipment).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));
   const advanced = <div className="exercise-filter-pair">
@@ -24,8 +24,11 @@ export function ExerciseFilters({ exercises, filters, onChange, searchLabel, sco
       {!compact && <label>Sprzęt<select aria-label="Filtr sprzętu" value={filters.equipment || ""} onChange={event => onChange("equipment",event.target.value)}><option value="">Każdy sprzęt</option>{equipment.map(value => <option key={value}>{value}</option>)}</select></label>}
     </div>;
   return <div className="exercise-filters">
-    <label className="search-box"><Search size={19}/><input aria-label={searchLabel} placeholder="Szukaj ćwiczenia…" type="search" value={filters.query || ""} onChange={event => onChange("query",event.target.value)}/></label>
+    <div className="catalog-search-row">
+      <label className="search-box"><Search size={19}/><input aria-label={searchLabel} placeholder="Szukaj ćwiczenia…" type="search" value={filters.query || ""} onChange={event => onChange("query",event.target.value)}/></label>
+      {secondary && <details className="catalog-filter-popover"><summary aria-label="Filtry ćwiczeń"><SlidersHorizontal size={19}/>{filters.category || filters.equipment ? <i aria-hidden="true"/> : null}</summary><div>{advanced}{extraFilters}</div></details>}
+    </div>
     {scopeLabel && <SectionNav label={scopeLabel} options={scopeOptions} value={filters.scope || "all"} onChange={value => onChange("scope",value)}/>}
-    {secondary ? <details className="lite-filters"><summary>Filtry{filters.category || filters.equipment ? " · aktywne" : ""}</summary>{advanced}</details> : advanced}
+    {!secondary && advanced}
   </div>;
 }

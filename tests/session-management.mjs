@@ -27,6 +27,7 @@ try {
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('10');
   await page.getByLabel('Powtórzenia serii 2',{exact:true}).fill('5');
   await menu('Dodaj inne ćwiczenie');
+  await page.locator('.catalog-filter-popover summary').click();
   await page.getByLabel('Filtr partii',{exact:true}).selectOption('Nogi');
   await page.getByLabel('Szukaj ćwiczenia do sesji').fill('Przysiad');
   assert.ok(await page.locator('.session-exercise-picker .exercise-photo-thumb').count()>0);
