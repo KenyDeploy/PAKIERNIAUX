@@ -1,32 +1,19 @@
 import React, { useEffect, useLayoutEffect, useMemo, useState } from "react";
 import {
-  Activity,
   ArrowRight,
   BarChart3,
   CalendarDays,
   ChevronRight,
   ChevronLeft,
   Check,
-  Clock3,
   Dumbbell,
-  Flame,
   History,
   LayoutDashboard,
-  ListPlus,
   Plus,
-  Search,
   Square,
   Settings2,
-  Target,
-  Trophy,
-  TrendingDown,
-  TrendingUp,
   X,
   Zap,
-  Medal,
-  Ruler,
-  Weight,
-  Pause,
   RotateCcw,
   ChevronDown,
   Pencil,
@@ -39,8 +26,10 @@ import {
   Ellipsis,
 } from "lucide-react";
 import "./styles.css";
-import { recordedWeights } from "./dashboard.js";
-import { exerciseChartPoints, workoutVolumePoints } from "./chartData.js";
+import { StrengthDetail, StrengthPage } from "./StrengthPage.jsx";
+import { ExerciseFilters, matchesExercise, recentExerciseIds } from "./ExerciseFilters.jsx";
+import { WorkoutExerciseList } from "./WorkoutExerciseList.jsx";
+import { useRestSignal } from "./useRestSignal.js";
 import { SettingsPage } from "./SettingsPage";
 import { themeTokens } from "./preferences.js";
 import "./theme.css";
@@ -70,10 +59,10 @@ import "./WorkoutHistory.css";
 import { supabase } from "./supabase";
 import { catalog, starterExercises } from "./catalog";
 import { useTrainingData } from "./useTrainingData";
-import { dateKey, number, volume, createSession, completeSession, validSet, trainingAttendance, planName, weekDates } from "./training";
-import { ExerciseVisual, TrendChart } from "./Visuals";
+import { dateKey, number, createSession, completeSession, validSet, trainingAttendance, planName, weekDates } from "./training";
+import { ExerciseVisual } from "./Visuals";
 import { DialogSheet } from "./DialogSheet";
-import { activeSeriesIndex } from "./activeSeries.js";
+import { activeSeriesIndex, seriesSuggestion } from "./activeSeries.js";
 import { exerciseHistory, historySetLabel } from "./exerciseHistory.js";
 import { ExerciseHistorySheet } from "./ExerciseHistorySheet";
 import { SessionExerciseMenu } from "./SessionExerciseMenu";
@@ -83,9 +72,10 @@ import { WorkoutNavigation } from "./WorkoutNavigation";
 import "./PremiumWorkout.css";
 import "./UXRefinement.css";
 import "./RedesignCheckpoint.css";
+import "./RedesignRelease.css";
 import { WorkoutTimerSheet } from "./WorkoutTimerSheet";
 import { ExercisePhotoViewer } from "./ExercisePhotoViewer";
-import { workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest, idleWorkoutSince, reviewWorkoutClock } from "./trainingClock.js";
+import { formatClock, workoutElapsedSeconds, restRemainingSeconds, pauseWorkoutClock, resumeWorkoutClock, startSessionRest, pauseSessionRest, resumeSessionRest, extendSessionRest, skipSessionRest, idleWorkoutSince, reviewWorkoutClock } from "./trainingClock.js";
 import { addSessionExercise, replaceSessionExercise, skipSessionExercise, removeSessionExercise, editSessionTargets, addSessionSet, confirmedSessionSetCount, discardStartedSession } from "./sessionActions.js";
 import { ExercisePhotoField } from "./ExercisePhotoField";
 
@@ -126,20 +116,6 @@ function IconButton({ children, label, onClick }) {
     </button>
   );
 }
-function ProgressRing({ value }) {
-  return (
-    <div
-      className="progress-ring"
-      style={{ "--progress": `${value * 3.6}deg` }}
-    >
-      <strong>{value}%</strong>
-      <span>cel dnia</span>
-    </div>
-  );
-}
-function formatDuration(totalSeconds) {
-  return `${String(Math.floor(totalSeconds / 60)).padStart(2, "0")}:${String(totalSeconds % 60).padStart(2, "0")}`;
-}
 export default function App() {
   const [tab, setTabState] = useState("home");
   const [quickMeal, setQuickMeal] = useState(false);
@@ -168,15 +144,15 @@ export default function App() {
   
   useEffect(() => {
     setTab("home"); setModal(null); setWorkoutPanel(null); setSkipOffer(null); setPlanEditor(null); setExerciseEditor(null);
-    setPlanOptions(null); setImportOpen(false); setDetailPhoto(null); setSelectedReport(null); setQuickMeal(false);
-    setSelectedPlanId(null); setSummary(null); setNotice(""); setNewExercise({ name: "", category: "Klatka", equipment: "Hantle" }); setExerciseError("");
+    setPlanOptions(null); setPlanPreview(null); setImportOpen(false); setDetailPhoto(null); setSelectedReport(null); setQuickMeal(false);
+    setSelectedPlanId(null); setStatsExercise(""); setSelectedHistory(null); setStrengthPhoto(null); setSummary(null); setNotice(""); setNewExercise({ name: "", category: "Klatka", equipment: "Hantle" }); setExerciseError("");
   }, [authUser?.id]);
   const [notice, setNotice] = useState("");
   const [summary, setSummary] = useState(null);
   const [statsExercise, setStatsExercise] = useState("");
-  const [statsRange, setStatsRange] = useState(30);
-  const [statsMetric, setStatsMetric] = useState("weight");
-  const [statsReps, setStatsReps] = useState("");
+  const [selectedHistory, setSelectedHistory] = useState(null);
+  const [strengthPhoto, setStrengthPhoto] = useState(null);
+  const enableRestSignal = useRestSignal(activeSession, data.preferences?.restSignal, setNotice);
   const [today, setToday] = useState(dateKey());
   useEffect(() => { const timer = setInterval(() => setToday(dateKey()), 30000); return () => clearInterval(timer); }, []);
   const water = waterByDate[today] || 0;
@@ -187,15 +163,25 @@ export default function App() {
   const [selectedPlanId, setSelectedPlanId] = useState(null);
   const activePlan = activeSession?.plan || plans.find(p => !p.archived && p.id === selectedPlanId) || plans.find(p => !p.archived) || { name: "Utwórz plan", exercises: [] };
   const setActivePlan = plan => setSelectedPlanId(plan.id);
+  function movePlan(plan, offset) {
+    return updateData(current => {
+      const available = current.plans.filter(item => Boolean(item.archived) === Boolean(plan.archived));
+      const from = available.findIndex(item => item.id === plan.id);
+      if (from < 0 || !available[from+offset]) return current;
+      const neighbour = available[from+offset];
+      return { ...current, plans: current.plans.map(item => item.id === plan.id ? neighbour : item.id === neighbour.id ? available[from] : item) };
+    });
+  }
   const [exerciseEditor, setExerciseEditor] = useState(null);
   const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("Wszystkie");
-  const [equipment, setEquipment] = useState("Wszystkie");
+  const [category, setCategory] = useState("");
+  const [equipment, setEquipment] = useState("");
   const [compactCatalog, setCompactCatalog] = useState(false);
   const [scope, setScope] = useState("all");
   const [archived, setArchived] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [planOptions, setPlanOptions] = useState(null);
+  const [planPreview, setPlanPreview] = useState(null);
   const [detailPhoto, setDetailPhoto] = useState(null);
   const [modal, setModal] = useState(null);
   const [workoutPanel, setWorkoutPanel] = useState(null);
@@ -238,24 +224,14 @@ export default function App() {
   },[tab,idleSince,modal,workoutPanel]);
   const [planEditor, setPlanEditor] = useState(null);
   const availablePlans = plans.filter(plan => !plan.archived);
-  const recentExercises = new Set(workouts.slice(0, 5).flatMap(workout => workout.exercises.map(item => item.id)));
+  const recentExercises = useMemo(() => recentExerciseIds(workouts),[workouts]);
   const favourite = id => Boolean(data.exerciseFavourites?.[id]);
   function toggleFavourite(id) {
     updateData(current => ({ ...current, exerciseFavourites: { ...current.exerciseFavourites, [id]: !current.exerciseFavourites?.[id] } }));
   }
-  const filteredExercises = useMemo(
-    () =>
-      exercises.filter(
-        (exercise) =>
-          `${exercise.name} ${exercise.category} ${exercise.equipment}`
-            .toLowerCase()
-            .includes(query.toLowerCase()) &&
-          (category === "Wszystkie" || exercise.category === category) &&
-          (equipment === "Wszystkie" || exercise.equipment === equipment) &&
-          (scope === "all" || (scope === "favourites" ? favourite(exercise.id) : recentExercises.has(exercise.id))),
-      ),
-    [exercises, query, category, equipment, scope, data.exerciseFavourites, workouts],
-  );
+  const catalogFilters = { query, category, equipment, scope };
+  const filteredExercises = exercises.filter(exercise => matchesExercise(exercise,catalogFilters,data.exerciseFavourites,recentExercises));
+  const catalogSetters = { query:setQuery, category:setCategory, equipment:setEquipment, scope:setScope };
   const openWorkout = (plan = activePlan) => {
     if (activeSession) {
       setTab("workout");
@@ -295,12 +271,6 @@ export default function App() {
     const index = activeSession.exercises.findIndex(exercise => exercise.id === skipOffer);
     if (index >= 0 && changeSession(session => ({ ...skipSessionExercise(session, index, false), index }))) setSkipOffer(null);
   };
-  const startQuickRest = () => {
-    const now = Date.now();
-    const saved = changeSession(session => startSessionRest(session, session.manualRestSeconds ?? (currentExercise.rest > 0 ? currentExercise.rest : 90), currentExercise.name, now));
-    if (saved) setClockNow(now);
-    return saved;
-  };
   const toggleSet = index => {
     if (currentExercise.skipped) return false;
     const now = Date.now();
@@ -312,9 +282,10 @@ export default function App() {
       const next = { ...session, exercises: session.exercises.map((e, i) => i === activeExerciseIndex ? confirmSeries({...e,sets:e.sets.map((set,i)=>i===index?prepared:set)}, index) : e) };
       return row.completed ? next : startSessionRest(next, exercise.rest ?? 90, exercise.name, now);
     });
-    if (saved) { setClockNow(now); setNotice(""); }
+    if (saved) { setClockNow(now); setNotice(""); enableRestSignal(); }
     return saved;
   };
+  const setSessionPhotoSize = exercisePhotoSize => updateData(current => ({...current, preferences: {...current.preferences, exercisePhotoSize}}));
   const addSet = () => changeSession(session => addSessionSet(session, activeExerciseIndex, previousExercise?.sets || []));
   useEffect(() => {
     if (!activeSession || tab !== "workout") return;
@@ -404,8 +375,13 @@ export default function App() {
   const calendarLeadingDays = (new Date(calendarNow.getFullYear(), calendarNow.getMonth(), 1).getDay() + 6) % 7;
   const calendarDays = [...Array(calendarLeadingDays).fill(null), ...Array.from({ length: new Date(calendarNow.getFullYear(), calendarNow.getMonth() + 1, 0).getDate() }, (_, i) => i + 1)];
   const calendarKey = day => dateKey(new Date(calendarNow.getFullYear(), calendarNow.getMonth(), day));
-  const { dates: trainingDates } = trainingAttendance(workouts, completedDays);
+  const { dates: trainingDates, manualDays } = trainingAttendance(workouts, completedDays);
+  const thisWeek = weekDates();
+  const weeklyCount = tab === "regularity" ? workouts.filter(row => thisWeek.includes(dateKey(row.completedAt))).length + manualDays.filter(day => thisWeek.includes(day)).length : 0;
+  const regularity = useMemo(() => tab === "regularity" ? premiumInsights(workouts,completedDays,measurements) : null,[tab,workouts,completedDays,measurements]);
   const openTrainingReport = id => { setSelectedReport(id); setTab("reports"); };
+  const openHistoryWorkout = id => { setWorkoutPanel(null); setSelectedHistory(id); setTab("history"); };
+  const openStrength = id => { setStatsExercise(String(id)); setModal(null); setTab("stats"); };
   const calendarView = <section className="card workout-calendar">
     <div className="card-head"><div><small>Kalendarz treningów</small><h2>{calendarMonthName}</h2></div><CalendarDays size={20} /></div>
     <div className="calendar-week-labels">{["Pn", "Wt", "Śr", "Cz", "Pt", "So", "Nd"].map(day => <span key={day}>{day}</span>)}</div>
@@ -417,28 +393,12 @@ export default function App() {
   </section>;
   const totals = sessionTotals(activeSession);
   const workoutProgress = sessionProgress(activeSession);
-  const previousSeriesIndex = currentExercise ? Math.max(0, activeSeriesIndex(currentExercise)) : 0;
-  const previousSeries = previousExercise?.sets[previousSeriesIndex];
+  const pendingSeries = currentExercise ? activeSeriesIndex(currentExercise) : -1;
+  const previousSeriesIndex = pendingSeries < 0 ? currentExercise?.sets.length ?? 0 : pendingSeries;
+  const previousSeries = currentExercise && seriesSuggestion(currentExercise,previousExercise?.sets || [],previousSeriesIndex);
+  const nextSeriesRelevant = currentExercise && !currentExercise.skipped && (pendingSeries >= 0 || currentExercise.sets.length > 0);
   const completedSetCount = totals.sets;
   const filledSetCount = totals.sets + totals.drafts;
-  const last7 = workouts.filter(w => w.completedAt >= Date.now() - 7 * 86400000);
-  const prior7 = workouts.filter(w => w.completedAt >= Date.now() - 14 * 86400000 && w.completedAt < Date.now() - 7 * 86400000);
-  const last7Volume = last7.reduce((sum, w) => sum + w.volume, 0);
-  const priorVolume = prior7.reduce((sum, w) => sum + w.volume, 0);
-  const weekChange = priorVolume > 0 ? `${displayNumber((last7Volume / priorVolume - 1) * 100)}% vs poprzednie 7 dni` : "Brak poprzedniego okresu do porównania";
-  const records = useMemo(() => [...new Map(workouts.flatMap(w => w.exercises.filter(e => recordedWeights(e).length)
-    .map(e => [e.id, { id:e.id,name:e.name }]))).values()].map(e => ({ ...e, weight:Math.max(...workouts.flatMap(w => w.exercises.filter(x => x.id === e.id).flatMap(recordedWeights))) })),[workouts]);
-  const chartExercises = useMemo(() => [...new Map([...exercises,...workouts.flatMap(workout => workout.exercises)]
-    .map(exercise => [exercise.id,exercise])).values()], [exercises,workouts]);
-  const chartExercise = chartExercises.find(item => String(item.id) === (statsExercise || String(records[0]?.id || ""))) || chartExercises[0];
-  const chartExerciseId = String(chartExercise?.id ?? "");
-  const chartSessions = useMemo(() => exerciseHistory(workouts,chartExercise?.id),[workouts,chartExercise?.id]);
-  const repsOptions = [...new Set(chartSessions.flatMap(row => row.sets.map(set => set.reps)))].sort((a,b) => a-b);
-  const repsForWeight = Number(statsReps) || chartSessions[0]?.sets.find(row => row.weight != null)?.reps || null;
-  const supports1RM = ["Sztanga","Hantle","Suwnica Smitha"].includes(chartExercise?.equipment);
-  const metric = statsMetric === "1rm" && !supports1RM ? "weight" : statsMetric;
-  const strengthPoints = exerciseChartPoints(chartSessions,metric,repsForWeight)
-    .filter(p=>p.time<=Date.now() && (statsRange===3650 || p.time>=Date.now()-statsRange*86400000));
   const changeWater = amount => update("waterByDate", current => ({ ...current, [today]: Math.max(0, Number(((current[today] || 0) + amount).toFixed(1))) }));
   if (supabase && authLoading) return <div className="auth-screen"><div className="auth-card"><span className="brand-mark"><Zap size={20} fill="currentColor" /></span><h1>Ładowanie profilu</h1><p>Sprawdzam Twoje dane treningowe.</p></div></div>;
   if (supabase && !authUser) return <div className="auth-screen"><form className="auth-card" onSubmit={submitAuth}><span className="brand-mark"><Zap size={20} fill="currentColor" /></span><span className="eyebrow">PAKIERNIA U MATIEGO</span><h1>{authMode === "login" ? "Wróć do swojego progresu" : "Załóż konto"}</h1><p>{authMode === "login" ? "Zaloguj się, aby mieć swoje plany, wyniki i odznaki na każdym urządzeniu." : "Twoje treningi i pomiary będą prywatne i zsynchronizowane."}</p><label>Email<input type="email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} required /></label><label>Hasło<input type="password" minLength={6} value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} required /></label>{authError && <div className="auth-error">{authError}</div>}<button className="primary-cta" type="submit">{authMode === "login" ? "Zaloguj się" : "Utwórz konto"}</button><button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setAuthError(""); }}>{authMode === "login" ? "Nie mam jeszcze konta" : "Mam już konto"}</button></form></div>;
@@ -459,7 +419,7 @@ export default function App() {
           </span>
         </button>}
         <div className="top-actions">
-          {tab === "workout" && activeSession ? <><button type="button" className="workout-clock" aria-label="Czas treningu i opcje" onClick={() => setWorkoutPanel("timer")}><span>{formatDuration(elapsedWorkoutSeconds)}</span>{activeSession.pausedAt != null && <small>Pauza</small>}</button>{!currentExercise && <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>}</> : <><button type="button" className="p2-sync" aria-label={`Synchronizacja · ${syncStatus}`} onClick={() => setTab("settings")}><span className="status-dot" />{supabase ? syncConflict ? "Konflikt" : "Konto" : "Lokalnie"}</button>
+          {tab === "workout" && activeSession ? <><button type="button" className="workout-clock" aria-label="Czas treningu i opcje" onClick={() => setWorkoutPanel("timer")}><span>{formatClock(elapsedWorkoutSeconds)}</span>{activeSession.pausedAt != null && <small>Pauza</small>}</button>{!currentExercise && <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>}</> : <><button type="button" className="p2-sync" aria-label={`Synchronizacja · ${syncStatus}`} onClick={() => setTab("settings")}><span className="status-dot" />{supabase ? syncConflict ? "Konflikt" : "Konto" : "Lokalnie"}</button>
           <IconButton label="Ustawienia" onClick={() => setTab("settings")}>
             <Settings2 size={18} />
           </IconButton>
@@ -476,22 +436,23 @@ export default function App() {
         {progressTabs.some(([id]) => id === tab) && <SectionNav label="Widoki progresu" options={progressTabs} value={tab} onChange={setTab}/>}
         {tab === "food" && <FoodPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} quickMeal={quickMeal} onQuickClose={() => setQuickMeal(false)} />}
         {tab === "reports" && <ReportsPage key={selectedReport || "reports"} data={data} today={today} selectedWorkout={selectedReport} />}
-        {tab === "regularity" && <><div className="page-heading"><h1>Regularność</h1></div>{calendarView}
-          <RewardsPanel rewards={premiumInsights(workouts,completedDays,measurements)} expanded />
+        {tab === "regularity" && <><div className="page-heading"><h1>Regularność</h1></div>
+          <section className="s2-card regularity-goal"><div><h2>Cel tygodnia</h2><strong>{weeklyCount} / {data.preferences?.weeklyGoal ?? 3} treningi</strong></div><progress aria-label="Realizacja tygodniowego celu" max={data.preferences?.weeklyGoal ?? 3} value={weeklyCount}/></section>
+          {calendarView}
+          {regularity.weeklyRecord && <section className="s2-card"><h2>Rekord tygodnia</h2><p>{regularity.weeklyRecord.name} · {displayNumber(regularity.weeklyRecord.weight)} kg × {regularity.weeklyRecord.reps}</p></section>}
+          <RewardsPanel rewards={regularity} expanded />
           <section className="card"><h2>Nawodnienie</h2><p>{displayNumber(water)} l dzisiaj</p><div className="p2-grid"><button type="button" onClick={() => changeWater(-0.2)}>− 0,2 l</button><button type="button" onClick={() => changeWater(0.2)}>+ 0,2 l</button></div></section></>}
 
         {tab === "home" && <HomeDashboard plans={availablePlans} selectedPlanId={selectedPlanId} activeSession={activeSession} workouts={workouts} completedDays={completedDays} measurements={measurements}
           setup={data.bodySetup?.status === "pending" && !activeSession ? <section className="body-setup-invite"><div><h2>Twój punkt startowy</h2></div><button type="button" className="primary-cta" onClick={() => setBodySetupOpen(true)}>Skonfiguruj profil</button><button type="button" className="secondary-cta" onClick={() => { if (!updateData(deferBodySetup)) setBodySetupError("Nie zapisano wyboru. Spróbuj ponownie."); }}>Później</button>{bodySetupError && <p role="alert" className="setup-error">{bodySetupError}</p>}</section> : null}
           today={today} water={water} weekWater={weekWater} weeklyGoal={data.preferences?.weeklyGoal}
-          exercises={exercises} meals={data.mealEntries.filter(row => row.date === today)} nutritionGoals={data.nutritionGoals} onFood={() => { setQuickMeal(true); setTab("food"); }}
+          exercises={exercises} meals={data.mealEntries.filter(row => row.date === today)} nutritionGoals={data.nutritionGoals} onFood={() => { setQuickMeal(!data.mealEntries.some(row => row.date === today)); setTab("food"); }}
           onStart={openWorkout} onPlans={() => setTab("plans")} onHistory={() => setTab("history")} onRegularity={() => setTab("regularity")} onProgress={() => setTab("stats")} onBody={() => setTab("body")} onWater={changeWater}
           calendar={calendarView} />}
         {tab === "plans" && (
           <>
             <div className="page-heading">
-              <span className="eyebrow">TWOJA ORGANIZACJA</span>
-              <h1>Plany treningowe</h1>
-              <p>Buduj rutynę, do której chce się wracać.</p>
+              <h1>Moje plany</h1>
             </div>
             <div className="p2-grid"><button className="primary-cta" onClick={addPlan}><Plus size={18} /> Utwórz nowy plan</button>
               <button type="button" onClick={() => setImportOpen(true)}>Import z GPT</button></div>
@@ -504,27 +465,16 @@ export default function App() {
                 return (
                 <section className={`plan-card ${plan.color}`} key={plan.id}>
                   <div className="plan-top">
-                    <span className="plan-symbol">
-                      <Dumbbell size={19} />
-                    </span>
-                    <span className="eyebrow">{[plan.rotation,plan.days].filter(Boolean).join(" · ")}</span>
-                    <IconButton
-                      label="Edytuj plan"
-                      onClick={() => setPlanEditor(plan)}
-                    >
-                      <Settings2 size={16} />
-                    </IconButton>
+                    <div className="plan-card-heading"><h2>{planName(plan.name)}</h2><small>{planExercises.length} ćwiczeń{plan.rotation ? " · " + plan.rotation : ""}{plan.days ? " · " + plan.days : ""}</small></div>
+                    <IconButton label="Edytuj plan" onClick={() => setPlanEditor(plan)}><Pencil size={17}/></IconButton>
                     <IconButton label="Opcje planu" onClick={() => setPlanOptions(plan)}><Ellipsis size={18}/></IconButton>
                   </div>
-                  <h2>{planName(plan.name)}</h2>
-                  <p>
-                    {planExercises.length} ćwiczenia <span>·</span>{" "}
-                    {plan.duration}
-                  </p>
-                  <div className="plan-exercises">
-                    {planExercises.slice(0,3).map(id => <ExerciseThumb key={id} exercise={exercises.find(item => item.id === id)}/>)}
-                  </div>
-                  {last && <p>Ostatnio {displayDate(last.completedAt)}</p>}
+                  <button type="button" className="plan-exercises plan-preview-trigger" aria-label={"Podejrzyj plan " + plan.name} onClick={() => setPlanPreview(plan)}>
+                    {planExercises.slice(0,3).map(id => <ExerciseThumb key={id} exercise={exercises.find(item => item.id === id)} decorative/>)}
+                    {planExercises.length > 3 && <b>+{planExercises.length - 3}</b>}
+                    {!planExercises.length && <span>Brak ćwiczeń</span>}<ChevronRight size={17}/>
+                  </button>
+                  {(last || plan.duration) && <p>{[plan.duration ? "Szac. " + plan.duration : "", last ? "Ostatnio " + displayDate(last.completedAt) : ""].filter(Boolean).join(" · ")}</p>}
                   {!plan.archived && <button
                     className="plan-start"
                     onClick={() => openWorkout(plan)}
@@ -541,9 +491,7 @@ export default function App() {
           <>
             <div className="page-heading row-heading">
               <div>
-                <span className="eyebrow">TWOJA BAZA</span>
-                <h1>Ćwiczenia</h1>
-                <p>{exercises.length} ćwiczeń · maszyny i wolne ciężary</p>
+                <h1>Baza ćwiczeń</h1>
               </div>
               <button
                 className="round-add"
@@ -554,30 +502,8 @@ export default function App() {
               </button>
             </div>
             <details className="catalog-tools"><summary>Własne ćwiczenia i uzupełnianie bazy</summary><p>Użyj +, aby dodać własne ćwiczenie. Możesz też przywrócić usunięte pozycje z bazy startowej.</p><button type="button" className="secondary-cta" onClick={() => { setExercises(current => [...current, ...defaultData.exercises.filter(item => !current.some(e => e.id === item.id || e.name === item.name))]); setNotice("Baza uzupełniona o brakujące ćwiczenia."); }}>Uzupełnij bazę ćwiczeń</button></details>
-            <div className="search-box">
-              <Search size={18} />
-              <input
-                placeholder="Szukaj ćwiczenia..."
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </div>
-            <SectionNav label="Zakres katalogu" options={[["all","Wszystkie"],["favourites","Ulubione"],["recent","Ostatnio używane"]]} value={scope} onChange={setScope}/>
-            <div className="catalog-filters"><label>Sprzęt<select aria-label="Filtr sprzętu" value={equipment} onChange={event => setEquipment(event.target.value)}><option value="Wszystkie">Każdy sprzęt</option>{[...new Set(exercises.map(e => e.equipment))].sort((a,b) => a.localeCompare(b,"pl")).map(item => <option key={item}>{item}</option>)}</select></label><span>{filteredExercises.length} wyników</span><button type="button" className="catalog-density" aria-pressed={compactCatalog} onClick={()=>setCompactCatalog(value=>!value)}>Kompaktowa lista</button></div>
-            <div className="category-scroll" aria-label="Partie mięśniowe">
-              {["Wszystkie", ...new Set(exercises.map(e => e.category))].map(
-                (item) => (
-                  <button
-                    key={item}
-                    aria-pressed={category === item}
-                    className={category === item ? "selected" : ""}
-                    onClick={() => setCategory(item)}
-                  >
-                    {item}
-                  </button>
-                ),
-              )}
-            </div>
+            <ExerciseFilters exercises={exercises} filters={catalogFilters} onChange={(key,value) => catalogSetters[key](value)} searchLabel="Szukaj ćwiczenia" scopeLabel="Zakres katalogu"/>
+            <div className="catalog-filters"><span>{filteredExercises.length} wyników</span><button type="button" className="catalog-density" aria-pressed={compactCatalog} onClick={() => setCompactCatalog(value => !value)}>Kompaktowa lista</button></div>
             <div className={`exercise-list premium-catalog${compactCatalog?" is-compact":""}`}>
               {[...new Set(filteredExercises.map(e => e.category))].map(group => <section className="exercise-group" key={group}><div className="exercise-group-heading"><h2>{group === "Klatka" ? "Klatka piersiowa" : group}</h2><span>{filteredExercises.filter(e => e.category === group).length} ćwiczeń</span></div>{filteredExercises.filter(e => e.category === group).map((exercise) => (
                 <div className="p2-catalog-row" key={exercise.id}><section
@@ -610,15 +536,11 @@ export default function App() {
           <div className="workout-screen">
 
             <div className="session-progress-line">
-              <div className="workout-progress" role="progressbar" aria-label="Wykonane serie względem celu" aria-valuemin={0} aria-valuemax={workoutProgress.target} aria-valuenow={workoutProgress.sets}>
+              <div className="workout-progress" role="progressbar" aria-label="Wykonane serie względem celu" aria-valuetext={workoutProgress.sets + " / " + workoutProgress.target + " zaplanowanych serii"} aria-valuemin={0} aria-valuemax={workoutProgress.target} aria-valuenow={workoutProgress.sets}>
                 <span style={{ width: `${workoutProgress.percent}%` }} />
               </div>
-              <label className="workout-session-picker">
-                <span>Ćwiczenie {activeExerciseIndex + 1} z {activeSession.exercises.length} <ChevronDown size={14}/></span>
-                <select aria-label="Ćwiczenia w sesji" value={activeExerciseIndex} onChange={event => setActiveExerciseIndex(Number(event.target.value))}>
-                  {activeSession.exercises.map((exercise, index) => <option key={exercise.id} value={index}>{index + 1}. {exercise.name}{exercise.skipped ? " · pominięte" : ""}</option>)}
-                </select>
-              </label>
+              <button type="button" className="workout-session-picker" onClick={() => setWorkoutPanel("list")} aria-label="Ćwiczenia w sesji"><span>Ćwiczenie {activeExerciseIndex + 1} z {activeSession.exercises.length} <ChevronDown size={14}/></span></button>
+              <small className="session-progress-caption">{workoutProgress.sets} / {workoutProgress.target} zaplanowanych serii</small>
             </div>
             {data.preferences?.exercisePhotoSize !== "hidden" && <button type="button" className={`p2-photo-button session-photo ${data.preferences?.exercisePhotoSize === "large" ? "session-photo-large" : ""}`} aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/><Maximize2 size={17} className="session-photo-expand"/></button>}
             <div className="workout-heading session-heading">
@@ -632,42 +554,23 @@ export default function App() {
               <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>
             </div>
             {skipOffer != null && currentExercise.id !== skipOffer && <div className="workout-skip-offer" role="status"><span>Pominięto: {activeSession.exercises.find(e => e.id === skipOffer)?.name}.</span><button type="button" onClick={undoSkipped}>Cofnij</button></div>}
-            <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><History size={21}/><span><small>Poprzedni wynik · seria {previousSeriesIndex + 1}</small><b>{previousSeries ? historySetLabel(previousSeries) : "Brak zapisu dla tej serii"}</b></span><ChevronRight size={18}/></button>
+            <button type="button" className="workout-last-result" aria-label="Ostatni trening — szczegóły ćwiczenia" onClick={() => setWorkoutPanel("history")}><History size={21}/><span><small>{nextSeriesRelevant ? pendingSeries >= 0 ? "Odniesienie · seria " + (previousSeriesIndex + 1) : "Przed dodaniem serii " + (previousSeriesIndex + 1) : "Historia ćwiczenia"}</small><b>{nextSeriesRelevant && previousSeries ? historySetLabel(previousSeries.row) + (previousSeries.historical ? "" : " · ostatnia z tej sesji") : "Zobacz zapisane serie"}</b></span><ChevronRight size={18}/></button>
             <section className="current-exercise session-series" aria-label="Twoje serie">
               {currentExercise.skipped && <p className="session-skipped-banner" role="status">Ćwiczenie pominięte. Jego serie nie trafią do wyniku treningu.</p>}
               <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets}
-                onPersist={updateData} onConfirm={toggleSet} restModule={restSeconds > 0 ? <CompactRest session={activeSession} seconds={restSeconds} onStart={startQuickRest} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} /> : null} />
+                onPersist={updateData} onConfirm={toggleSet} restModule={restSeconds > 0 ? <CompactRest session={activeSession} seconds={restSeconds} exerciseName={currentExercise.name} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} /> : null} />
             </section>
 
           </div>
         )}
-        {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} onReport={openTrainingReport} summaryTotals={sessionTotals(summary)} today={today} />}
-        {tab === "stats" && (
-          <>
-            <div className="page-heading">
-              <span className="eyebrow">KONSEKWENCJA &gt; MOTYWACJA</span>
-              <h1>Twój postęp</h1>
-              <p>Małe liczby. Duża różnica po czasie.</p>
-            </div>
-            <section className="stats-hero card"><div><span className="eyebrow">OBJĘTOŚĆ · OSTATNIE 7 DNI</span><h2>{displayNumber(last7Volume)} <small>kg</small></h2><span className="muted">{weekChange}</span></div></section>
-            <section className="card chart-panel"><div className="card-head"><h2>Wyniki ćwiczenia</h2></div>
-              <div className="chart-controls"><select aria-label="Ćwiczenie na wykresie" value={chartExerciseId} onChange={e => {setStatsExercise(e.target.value);setStatsReps("");}}>{chartExercises.map(e => <option key={e.id} value={e.id}>{e.name}</option>)}</select><select aria-label="Zakres wykresu" value={statsRange} onChange={e => setStatsRange(Number(e.target.value))}><option value={7}>7 dni</option><option value={30}>30 dni</option><option value={90}>90 dni</option><option value={3650}>Cała historia</option></select></div>
-              <SectionNav label="Metryka siły" options={[["weight","Ciężar"],["reps","Powt."],["volume","Objętość"],...(supports1RM ? [["1rm","Szac. 1RM"]] : [])]} value={metric} onChange={setStatsMetric}/>
-              {metric === "weight" && repsOptions.length > 0 && <label>Porównywalne powtórzenia <select aria-label="Porównywalne powtórzenia" value={repsForWeight ?? ""} onChange={event => setStatsReps(event.target.value)}>{repsOptions.map(count => <option key={count}>{count}</option>)}</select></label>}
-              {strengthPoints.length === 1 ? <p>{strengthPoints[0].date} · <strong>{displayNumber(strengthPoints[0].value)} {metric === "reps" ? "powt." : "kg"}</strong></p>
-                : <TrendChart points={strengthPoints} unit={metric === "reps" ? "powt." : "kg"} />}
-            </section>
-            <section className="card chart-panel"><h2>Historia objętości</h2><TrendChart points={workoutVolumePoints(workouts)} unit="kg" ranges/></section>
-            <section className="card chart-panel"><h2>Największy zapisany ciężar</h2>{!records.length && <p className="empty-state">Wyniki pojawią się po pierwszym treningu.</p>}{records.map(record => <div className="record" key={record.id}><div><span>{record.name}</span><b>{displayNumber(record.weight)} kg</b></div></div>)}</section>
-            <RewardsPanel rewards={premiumInsights(workouts,completedDays,measurements)} expanded/>
-          </>
-        )}
+        {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} onReport={openTrainingReport} summaryTotals={sessionTotals(summary)} today={today} selectedWorkout={selectedHistory} onSelectionHandled={() => setSelectedHistory(null)} />}
+        {tab === "stats" && <StrengthPage key={authUser?.id || "local"} exercises={exercises} workouts={workouts} favourites={data.exerciseFavourites} selected={statsExercise} onSelect={setStatsExercise} onWorkout={openHistoryWorkout} onPhoto={setStrengthPhoto}/>}
         {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} syncConflict={syncConflict} onResolve={resolveConflict} conflictBackup={conflictBackup} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
         {tab === "body" && <MeasurementsPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} owner={authUser?.id} />}
         </>}
       </main>
       {bodySetupOpen && cloudHydrated && <BodySetupWizard key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} onClose={() => setBodySetupOpen(false)}/>}
-      {tab === "workout" && currentExercise && <WorkoutNavigation index={activeExerciseIndex} count={activeSession.exercises.length} onPrevious={() => setActiveExerciseIndex(value => value - 1)} onNext={() => setActiveExerciseIndex(value => value + 1)} onFinish={openFinishReview}/>}
+      {tab === "workout" && currentExercise && <WorkoutNavigation pending={pendingSeries >= 0 && !currentExercise.skipped} index={activeExerciseIndex} count={activeSession.exercises.length} onPrevious={() => setActiveExerciseIndex(value => value - 1)} onNext={() => setActiveExerciseIndex(value => value + 1)} onFinish={openFinishReview}/>}
       {tab !== "workout" && <nav className="bottom-nav" aria-label="Nawigacja główna">
         {nav.map(({ id, label, icon: NavIcon, active }) => (
           <button
@@ -683,16 +586,22 @@ export default function App() {
       </nav>}
       {workoutPanel === "photo" && currentExercise && <ExercisePhotoViewer exercise={currentExercise} onClose={() => setWorkoutPanel(null)} />}
       {workoutPanel === "timer" && activeSession && <WorkoutTimerSheet key={activeSession.id} session={activeSession} now={clockNow} onClose={() => setWorkoutPanel(null)}
-        onToggle={() => { const now = Date.now(); const saved = changeSession(session => session.pausedAt != null ? resumeWorkoutClock(session, now) : pauseWorkoutClock(session, now)); if (saved) setClockNow(now); return saved; }}
+        onToggle={() => { const now = Date.now(); const saved = changeSession(session => session.pausedAt != null ? resumeWorkoutClock(session, now) : pauseWorkoutClock(session, now)); if (saved) {setClockNow(now);enableRestSignal();} return saved; }}
         onRest={seconds => { const now = Date.now(); const saved = changeSession(session => ({ ...startSessionRest(session, seconds, currentExercise?.name || "Przerwa ręczna", now), manualRestSeconds: seconds })); if (saved) setClockNow(now); return saved; }}
         onRestAction={changeRest} onFinish={() => { setWorkoutPanel(null); openFinishReview(); }} />}
-      {workoutPanel === "history" && currentExercise && <ExerciseHistorySheet exercise={currentExercise} sessions={exerciseSessions} onClose={() => setWorkoutPanel(null)} onProgress={() => { setStatsExercise(String(currentExercise.id)); setStatsRange(3650); setWorkoutPanel(null); setTab("stats"); }} />}
+      {workoutPanel === "list" && activeSession && <WorkoutExerciseList session={activeSession} onSelect={setActiveExerciseIndex} onClose={() => setWorkoutPanel(null)}/>}
+      {workoutPanel === "strength" && currentExercise && !strengthPhoto && <DialogSheet labelledBy="session-strength-title" onClose={() => setWorkoutPanel("history")}>
+        <header className="sheet-header"><h2 id="session-strength-title">Historia i progres</h2><IconButton label="Wróć do historii" onClick={() => setWorkoutPanel("history")}><X size={20}/></IconButton></header>
+        <div className="sheet-body"><StrengthDetail key={currentExercise.id} exercise={currentExercise} sessions={exerciseSessions} onPhoto={setStrengthPhoto} onWorkout={openHistoryWorkout}/></div>
+      </DialogSheet>}
+      {strengthPhoto && <ExercisePhotoViewer exercise={strengthPhoto} onClose={() => setStrengthPhoto(null)}/>}
+      {workoutPanel === "history" && currentExercise && <ExerciseHistorySheet exercise={currentExercise} sessions={exerciseSessions} onClose={() => setWorkoutPanel(null)} onProgress={() => setWorkoutPanel("strength")} />}
       {workoutPanel === "notes" && currentExercise && <WorkoutNotes session={activeSession} exercise={currentExercise}
         libraryNote={data.exerciseNotes?.[currentExercise.id]} onPersist={updateData} onClose={() => setWorkoutPanel(null)}/>}
       {(modal === "recover-time" || modal === "correct-time") && activeSession && <DialogSheet labelledBy="recover-training-title" onClose={() => {if (modal === "recover-time") setTab("home");setModal(null);}}>
         <header className="sheet-header"><h2 id="recover-training-title">{modal === "recover-time" ? "Wrócić do rozpoczętego treningu?" : "Popraw czas treningu"}</h2><IconButton label="Zamknij" onClick={() => {if (modal === "recover-time") setTab("home");setModal(null);}}><X size={18}/></IconButton></header>
         <div className="sheet-body">
-          <p>Dotychczasowy czas licznika {formatDuration(elapsedWorkoutSeconds)}.</p>
+          <p>Dotychczasowy czas licznika {formatClock(elapsedWorkoutSeconds)}.</p>
           <label>Czas w minutach<input min="0" max="360" type="number" step="1" value={reviewMinutes} onChange={event => setReviewMinutes(event.target.value)} /></label>
           {finishError && <p role="alert" className="form-error">{finishError}</p>}
         </div>
@@ -710,13 +619,14 @@ export default function App() {
         </footer>
       </DialogSheet>}
       {["add", "replace", "parameters"].includes(workoutPanel) && activeSession && (currentExercise || workoutPanel === "add") && <SessionExerciseEditor
-        key={workoutPanel + activeSession.id + (currentExercise?.id ?? "empty")} mode={workoutPanel} session={activeSession} exercise={currentExercise || { name: "", sets: [], reps: 10, rest: 90 }} exercises={exercises}
+        key={workoutPanel + activeSession.id + (currentExercise?.id ?? "empty")} mode={workoutPanel} favourites={data.exerciseFavourites} recent={recentExercises} session={activeSession} exercise={currentExercise || { name: "", sets: [], reps: 10, rest: 90 }} exercises={exercises}
         onClose={() => setWorkoutPanel(null)} onApply={(selected, values, confirmed) => changeSession(session =>
           workoutPanel === "add" ? addSessionExercise(session, selected, values, workouts) : workoutPanel === "replace" ? replaceSessionExercise(session, activeExerciseIndex, selected, values, confirmed, workouts) : editSessionTargets(session, activeExerciseIndex, values))} />}
       {workoutPanel === "exercise" && currentExercise && <SessionExerciseMenu exercise={currentExercise} session={activeSession}
+        photoSize={data.preferences?.exercisePhotoSize || "compact"} onPhotoSize={setSessionPhotoSize}
         onClose={() => setWorkoutPanel(null)} onAddSet={() => { if (addSet()) setWorkoutPanel(null); }} onMode={setWorkoutPanel}
         onSkip={() => setExerciseSkipped(!currentExercise.skipped)} onRemove={confirmed => { const saved = changeSession(session => removeSessionExercise(session, activeExerciseIndex, confirmed)); if (saved) setWorkoutPanel(null); return saved; }}
-        onJump={index => { setActiveExerciseIndex(index); setWorkoutPanel(null); }} onCollapse={() => { setWorkoutPanel(null); setTab("home"); }}
+        onJump={() => setWorkoutPanel("list")} onCollapse={() => { setWorkoutPanel(null); setTab("home"); }}
         onFinish={() => { setWorkoutPanel(null); openFinishReview(); }} />}
       {modal === "finish" && activeSession && <DialogSheet labelledBy="finish-title" onClose={() => setModal(null)} className="finish-review">
         <header className="sheet-header"><h2 id="finish-title">Zakończyć trening?</h2><IconButton label="Wróć do treningu" onClick={() => setModal(null)}><X size={18} /></IconButton></header>
@@ -725,6 +635,7 @@ export default function App() {
           {elapsedWorkoutSeconds > MAX_WORKOUT_SECONDS && <div className="sheet-hint"><p>Czas do weryfikacji. Zapisany czas nie wejdzie do średniej do chwili korekty.</p>
             <button type="button" onClick={() => { setReviewMinutes(""); setFinishError(""); setModal("correct-time"); }}>Popraw czas</button></div>}
           {activeSession.exercises.some(e => e.skipped) && <p className="sheet-hint">Pominięte ćwiczenia: {activeSession.exercises.filter(e => e.skipped).length}. Ich serie nie będą zapisane w wyniku.</p>}
+          {workoutProgress.sets < workoutProgress.target && <p className="sheet-hint">Wykonano {workoutProgress.sets} / {workoutProgress.target} zaplanowanych serii. Możesz zapisać ten trening z wykonanymi seriami.</p>}
           {totals.drafts > 0 && <p className="sheet-hint">Niezatwierdzone serie: {totals.drafts}. Nie będą zapisane. Wróć do treningu, aby je zatwierdzić.</p>}
           {filledSetCount === 0 && <p className="sheet-hint">Brak serii do zapisania. Możesz wrócić do ćwiczeń albo odrzucić sesję.</p>}
           {filledSetCount > 0 && <details className="finish-set-list"><summary>Sprawdź serie</summary>{activeSession.exercises.filter(e => !e.skipped && e.sets.some(s => !s.skipped && validSet(s))).map(e => <div key={e.id}><b>{e.name}</b>{e.sets.map((s,i) => !s.skipped && validSet(s) && <p key={i}>{i + 1}. {seriesResultLabel(e,s)} · {s.completed ? "✓" : "niezatwierdzona — nie zapisujemy"}</p>)}</div>)}</details>}
@@ -755,13 +666,28 @@ export default function App() {
           <button type="button" className="workout-menu-action session-remove-action" onClick={() => discardWorkout(true, discardSessionId)}>Usuń trening</button>
         </footer>
       </DialogSheet>}
-      {planEditor && <PlanEditor key={planEditor.id} plan={planEditor} isNew={!plans.some(plan => plan.id === planEditor.id)} exercises={exercises} onPersist={updateData} onSaved={setActivePlan} onClose={() => setPlanEditor(null)} />}
+      {planPreview && <DialogSheet labelledBy="plan-preview-title" onClose={() => setPlanPreview(null)}>
+        <header className="sheet-header"><h2 id="plan-preview-title">{planName(planPreview.name)}</h2><IconButton label="Zamknij plan" onClick={() => setPlanPreview(null)}><X size={20}/></IconButton></header>
+        <div className="sheet-body plan-preview-list">{planPreview.exercises.map(id => {
+          const exercise = exercises.find(item => item.id === id);
+          if (!exercise) return null;
+          const target = planPreview.targets?.[id] || exercise;
+          return <div key={id}><ExerciseThumb exercise={exercise} decorative/><span><b>{exercise.name}</b><small>{target.sets} × {target.reps}{target.repsMax ? "–" + target.repsMax : ""} · przerwa {target.rest ?? 90} s</small></span></div>;
+        })}{planPreview.exercises.length === 0 && <p className="empty-state">Brak ćwiczeń w planie.</p>}</div>
+        {!planPreview.archived && <footer className="sheet-footer"><button type="button" className="primary-cta" onClick={() => {openWorkout(planPreview);setPlanPreview(null);}}>{activeSession ? "Wznów trening" : "Rozpocznij trening"}</button></footer>}
+      </DialogSheet>}
+      {planEditor && <PlanEditor key={planEditor.id} plan={planEditor} isNew={!plans.some(plan => plan.id === planEditor.id)} exercises={exercises} favourites={data.exerciseFavourites} recent={recentExercises} onPersist={updateData} onSaved={setActivePlan} onClose={() => setPlanEditor(null)} />}
       {importOpen && <PlanImport exercises={exercises} onClose={() => setImportOpen(false)} onSave={(plan, additions) => updateData(current => ({
         ...current, plans: [...current.plans,plan], exercises: [...current.exercises,...additions],
       }))}/>}
       {planOptions && <DialogSheet labelledBy="plan-menu-title" onClose={() => setPlanOptions(null)}>
         <header className="sheet-header"><h2 id="plan-menu-title">{planName(planOptions.name)}</h2><IconButton label="Zamknij" onClick={() => setPlanOptions(null)}><X size={18}/></IconButton></header>
         <div className="sheet-body">
+          {[-1,1].map(offset => {
+            const group = plans.filter(plan => Boolean(plan.archived) === Boolean(planOptions.archived));
+            const position = group.findIndex(plan => plan.id === planOptions.id);
+            return <button type="button" key={offset} className="secondary-cta" disabled={!group[position+offset]} onClick={() => { if (!movePlan(planOptions,offset)) setNotice("Nie zapisano kolejności planów."); }}>{offset < 0 ? "Przesuń plan wyżej" : "Przesuń plan niżej"}</button>;
+          })}
           <button type="button" className="secondary-cta" onClick={() => {
             const copy = { ...planOptions,id:crypto.randomUUID(),name:`${planName(planOptions.name)} · kopia`,archived:false };
             setPlanEditor(copy); setPlanOptions(null);
@@ -797,44 +723,32 @@ export default function App() {
             item => String(item.id) === modal.slice(5),
           );
           if (!exercise) return null;
-          const previous = exerciseHistory(workouts, exercise.id)[0];
-          const best = records.find(row => row.id === exercise.id);
+          const history = exerciseHistory(workouts, exercise.id);
+          const previous = history[0];
+          const loads = history.flatMap(row => row.sets.map(set => set.weight)).filter(weight => weight != null);
+          const best = loads.length ? Math.max(...loads) : null;
           return (
-            <div className="modal-backdrop" onClick={() => setModal(null)}>
-              <form
-                className="modal"
-                onSubmit={(event) => saveRest(event, exercise.id)}
-                onClick={(event) => event.stopPropagation()}
-              >
-                <div className="modal-head">
-                  <div>
-                    <span className="eyebrow">USTAWIENIA ĆWICZENIA</span>
-                    <h2>{exercise.name}</h2>
-                  </div>
-                  <IconButton label="Zamknij" onClick={() => setModal(null)}>
-                    <X size={18} />
-                  </IconButton>
-                </div>
-                <ExerciseVisual exercise={exercise} />
+            <DialogSheet labelledBy="catalog-detail-title" onClose={() => setModal(null)} onSubmit={event => saveRest(event,exercise.id)} className="catalog-detail-sheet">
+              <header className="sheet-header"><h2 id="catalog-detail-title">{exercise.name}</h2><IconButton label="Zamknij" onClick={() => setModal(null)}><X size={20}/></IconButton></header>
+              <div className="sheet-body">
+                <ExerciseVisual exercise={exercise}/>
                 <button type="button" className="secondary-cta" onClick={() => { setDetailPhoto(exercise); setModal(null); }}><Maximize2 size={17}/> Powiększ zdjęcie</button>
                 <div className="p2-grid"><button type="button" className="secondary-cta" aria-pressed={favourite(exercise.id)} onClick={() => toggleFavourite(exercise.id)}><Star size={16}/> {favourite(exercise.id) ? "Zapisane w ulubionych" : "Dodaj do ulubionych"}</button>
-                  <button type="button" className="secondary-cta" onClick={() => { setStatsExercise(String(exercise.id));setStatsRange(3650);setModal(null);setTab("stats"); }}>Historia i wykres</button></div>
+                  <button type="button" className="secondary-cta" onClick={() => openStrength(exercise.id)}>Historia i wykres</button></div>
                 {previous && <div><small>Ostatnio {displayDate(previous.date)}</small><p>{previous.sets.map(historySetLabel).join(" · ")}</p></div>}
-                {best && <p>Największy zapisany ciężar <b>{displayNumber(best.weight)} kg</b></p>}
+                {best != null && <p>Największy zapisany ciężar <b>{displayNumber(best)} kg</b></p>}
                 <button type="button" className="secondary-cta" onClick={() => openExerciseEditor(exercise)}><Pencil size={16} />Edytuj ćwiczenie i zdjęcie</button>
                 <label>Dodaj do istniejącego planu<select name="attachPlan" defaultValue=""><option value="">Wybierz plan</option>
                   {availablePlans.filter(plan => !plan.exercises.includes(exercise.id)).map(plan => <option key={plan.id} value={plan.id}>{planName(plan.name)}</option>)}</select></label>
                 <label>
                   Przerwa między seriami
-                  <input name="rest" type="number" min="0" max="3600" required defaultValue={exercise.rest} />
+                  <input name="rest" type="number" inputMode="numeric" min="0" max="3600" required defaultValue={exercise.rest} />
                 </label>
-                <label>Skok ciężaru (kg)<input name="weightStep" type="number" min=".05" max="100" step="any" defaultValue={exercise.weightStep ?? 2.5} required/></label>
+                <label>Skok ciężaru (kg)<input name="weightStep" type="number" inputMode="decimal" min=".05" max="100" step="any" defaultValue={exercise.weightStep ?? 2.5} required/></label>
                 <label>Stała notatka<textarea name="note" defaultValue={data.exerciseNotes?.[exercise.id] || ""}/></label>
-                <button className="primary-cta" type="submit">
-                  <Check size={18} /> Zapisz szczegóły
-                </button>
-              </form>
-            </div>
+              </div>
+              <footer className="sheet-footer"><button className="primary-cta" type="submit"><Check size={18}/> Zapisz szczegóły</button></footer>
+            </DialogSheet>
           );
         })()}
       {modal === "exercise" && <DialogSheet labelledBy="add-exercise-title" onClose={() => setModal(null)} onSubmit={addExercise} className="exercise-sheet">

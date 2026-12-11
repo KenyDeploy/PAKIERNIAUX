@@ -100,6 +100,7 @@ try {
   assert.equal((await read()).workouts[0].volume,246);
   assert.equal((await read()).workouts[0].exercises[0].sets.length,1);
   await click("Otwórz raport treningowy");
+  await page.getByText("Pokaż treść raportu",{exact:true}).click();
   let report = await page.locator("pre.p2-report").innerText();
   assert.match(report,/RIR 2/);assert.match(report,/Sesja testowa/);
   await nav("Trening");
@@ -172,6 +173,7 @@ try {
   await click("Usuń");await click("Potwierdź usunięcie zdjęcia");
   assert.equal((await read()).progressPhotos.length,1);
   await nav("Raporty");await sub("Stan raportu","Końcowy");
+  await page.getByText("Pokaż treść raportu",{exact:true}).click();
   report = await page.locator("pre.p2-report").innerText();
   assert.match(report,/Raport dzienny \(końcowy\)/);assert.match(report,/Owsianka testowa/);
   const download = page.waitForEvent("download");

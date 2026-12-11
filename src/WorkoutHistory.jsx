@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, Ellipsis, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet.jsx";
 import { DraftDialogSheet } from "./DraftDialogSheet.jsx";
 import { seriesResultLabel } from "./workoutSession.js";
-import { durationForStats, durationLabel, editWorkout, historyRows, withHistory } from "./workoutHistory.js";
+import { durationForStats, durationLabel, formatWorkoutDuration, editWorkout, historyRows, withHistory } from "./workoutHistory.js";
 import { dateKey } from "./training.js";
 
 const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString("pl-PL");
@@ -32,7 +32,7 @@ function EditHistory({ entry, onSave, onClose }) {
       <label>Data<input type="date" required value={values.date} onChange={event => change({ date: event.target.value })} /></label>
       {durationForStats(workout) == null && workout.durationSeconds != null && <label className="checkbox-line">
         <input type="checkbox" checked={values.preserveTime} onChange={event => change({ preserveTime: event.target.checked })} />
-        Pozostaw czas do weryfikacji ({format(workout.durationSeconds / 60)} min)</label>}
+        Pozostaw czas do weryfikacji ({formatWorkoutDuration(workout.durationSeconds)})</label>}
       {!values.preserveTime && <label>Czas (sekundy)<input type="number" min="0" max="21600" value={values.seconds} onChange={event => change({ seconds: event.target.value })} /></label>}
       <label>Notatka treningu<textarea value={values.note} onChange={event => change({ note: event.target.value })} /></label>
       {workout.exercises.map((exercise, exerciseIndex) => <fieldset className="history-edit-exercise" key={exercise.id}>
@@ -51,13 +51,19 @@ function EditHistory({ entry, onSave, onClose }) {
   </>}</DraftDialogSheet>;
 }
 
-export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onReport, today, summaryTotals }) {
+export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onReport, today, summaryTotals, selectedWorkout, onSelectionHandled }) {
   const [filter, setFilter] = useState("all");
   const [entry, setEntry] = useState(null);
   const [mode, setMode] = useState("details");
   const [error, setError] = useState("");
   const manual = data.manualCompletedDays || data.completedDays;
   const rows = historyRows(data.workouts, manual, filter);
+  useEffect(() => {
+    if (!selectedWorkout) return;
+    const row = historyRows(data.workouts,manual,"results").find(item => item.id === selectedWorkout);
+    if (row) {setEntry(row);setMode("details");setError("");}
+    onSelectionHandled();
+  },[selectedWorkout]);
   const durations = data.workouts.map(durationForStats).filter(value => value != null);
   const monthVolume = data.workouts.filter(workout => dateKey(workout.completedAt).slice(0, 7) === today.slice(0, 7))
     .reduce((sum, workout) => sum + Number(workout.volume || 0), 0);
@@ -98,9 +104,9 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     <div className="history-summary">
       <div><small>Treningi</small><b data-testid="history-training-count">{historyRows(data.workouts, manual, "all").length}</b></div>
       <div><small>Objętość w miesiącu</small><b>{format(monthVolume)} kg</b></div>
-      <div><small>Średni czas</small><b>{durations.length ? `${Math.round(durations.reduce((sum, value) => sum + value, 0) / durations.length / 60)} min` : "—"}</b></div>
+      <div><small>Średni czas</small><b>{durations.length ? formatWorkoutDuration(durations.reduce((sum,value) => sum + value,0) / durations.length) : "—"}</b></div>
     </div>
-    {summary && <section className="card workout-summary"><h2>Dobra robota!</h2><p>{format(summaryTotals.volume)} kg · {summaryTotals.sets} serii · {summaryTotals.reps} powtórzeń · {durationLabel(summary)}</p>
+    {summary && <section className="card workout-summary"><h2>Trening zapisany</h2><p>{format(summaryTotals.volume)} kg · {summaryTotals.sets} serii · {summaryTotals.reps} powtórzeń · {durationLabel(summary)}</p>
       {onReport && <button className="primary-cta" type="button" onClick={() => onReport(summary.id)}>Otwórz raport treningowy</button>}
       <button type="button" className="back-link" onClick={onCloseSummary}>Zamknij podsumowanie</button></section>}
     <div className="p2-segments" role="group" aria-label="Filtr historii">{[["all", "Wszystkie"], ["results", "Z wynikami"], ["manual", "Ręczne"]].map(([value, name]) =>
@@ -110,11 +116,11 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     <div className="history-list">{rows.map(row => <article className="history-row" key={row.id}>
       <time className="history-entry-date" dateTime={row.date}>{dateLabel(row.date)}</time>
       <div className="history-entry-content"><h2>{row.title}</h2>
-        {row.workout ? <p>{row.workout.exercises.length} ćwiczeń · {durationLabel(row.workout)}</p> : <p>Wpis z kalendarza · bez danych o seriach, czasie i objętości</p>}
+        {row.workout ? <p>{durationLabel(row.workout)} · {row.workout.exercises.reduce((total, exercise) => total + exercise.sets.filter(set => set.completed && !set.skipped).length,0)} serii</p> : <p>Wpis z kalendarza · bez danych o seriach, czasie i objętości</p>}
       </div>
       {row.workout && <strong className="history-entry-volume">{format(row.workout.volume)} kg</strong>}
       <button type="button" className="icon-button history-options" aria-label={`Opcje wpisu ${dateLabel(row.date)}`} onClick={() => open(row, "details")}><Ellipsis size={20} /></button>
-      {row.workout && <details className="session-details"><summary>Serie</summary>{row.workout.exercises.map(exercise =>
+      {row.workout && <details className="session-details"><summary>{row.workout.exercises.map(exercise => exercise.name).join(" · ")}</summary>{row.workout.exercises.map(exercise =>
         <div key={exercise.id}><b>{exercise.name}</b><p>{exercise.sets.map(set => seriesResultLabel(exercise, set)).join(" · ")}</p></div>)}</details>}
     </article>)}</div>
     {!!data.legacyAttendanceDays?.length && <details className="card"><summary>Starsze dni treningowe</summary>

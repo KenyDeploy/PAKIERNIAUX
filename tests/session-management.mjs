@@ -28,7 +28,7 @@ try {
   await page.getByLabel('Ciężar serii 2',{exact:true}).fill('10');
   await page.getByLabel('Powtórzenia serii 2',{exact:true}).fill('5');
   await menu('Dodaj inne ćwiczenie');
-  await page.getByRole('button',{name:'Nogi',exact:true}).click();
+  await page.getByLabel('Filtr partii',{exact:true}).selectOption('Nogi');
   await page.getByLabel('Szukaj ćwiczenia do sesji').fill('Przysiad');
   assert.ok(await page.locator('.session-exercise-picker .exercise-photo-thumb').count()>0);
   for(const width of [320,375,390,430]) {
@@ -47,6 +47,8 @@ try {
   assert.equal(data.activeSession.exercises.length,5);assert.equal(data.activeSession.index,4);
   assert.equal(data.activeSession.exercises[4].id,3);assert.equal(data.activeSession.exercises[4].rest,0);
   assert.deepEqual(data.plans,baseline.plans);assert.deepEqual(data.exercises,baseline.exercises);
+  assert.equal(await page.getByRole('button',{name:'Dodaj serię',exact:true}).isVisible(),false);
+  await fillSet('40','6');
   await page.getByRole('button',{name:'Dodaj serię',exact:true}).click();
   assert.equal((await snapshot()).activeSession.exercises[4].sets.length,2);
   await menu('Edytuj parametry');

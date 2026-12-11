@@ -1,24 +1,21 @@
 import { useRef, useState } from "react";
-import { ArrowDown, ArrowUp, Check, Plus, Search, X } from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, X } from "lucide-react";
 import { DraftDialogSheet } from "./DraftDialogSheet";
 import { formChanged, planFormValues, savePlanDraft } from "./formDrafts.js";
+import { ExerciseFilters, matchesExercise } from "./ExerciseFilters.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import "./PlanEditor.css";
 
-export function PlanEditor({ plan, isNew, exercises, onPersist, onSaved, onClose }) {
+export function PlanEditor({ plan, isNew, exercises, favourites, recent, onPersist, onSaved, onClose }) {
   const [initial] = useState(plan);
   const [expected] = useState(isNew ? null : plan);
   const [draft, setDraft] = useState(plan);
   const [error, setError] = useState("");
   const [picking, setPicking] = useState(false);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("");
-  const [equipment, setEquipment] = useState("");
+  const [filters,setFilters] = useState({ query: "", scope: "all" });
   const committed = useRef(false);
   const dragging = useRef(null);
-  const search = query.trim().toLocaleLowerCase("pl");
-  const available = exercises.filter(item => !draft.exercises.includes(item.id) && (!category || item.category === category)
-    && (!equipment || item.equipment === equipment) && [item.name, item.category, item.equipment].join(" ").toLocaleLowerCase("pl").includes(search));
+  const available = exercises.filter(item => !draft.exercises.includes(item.id) && matchesExercise(item,filters,favourites,recent));
   function change(field, value) { setDraft(current => ({ ...current, [field]: value })); }
   function move(from, to) {
     if (from === to || from == null || from < 0 || to < 0 || from >= draft.exercises.length || to >= draft.exercises.length) return;
@@ -41,7 +38,7 @@ export function PlanEditor({ plan, isNew, exercises, onPersist, onSaved, onClose
       onSaved(candidate); onClose();
     } catch (cause) { setError(cause.message); }
   }
-  return <DraftDialogSheet dirty={formChanged(planFormValues(initial,exercises),planFormValues(draft,exercises)) || JSON.stringify(initial.targets) !== JSON.stringify(draft.targets)}
+  return <DraftDialogSheet dirty={formChanged(planFormValues(initial,exercises),planFormValues(draft,exercises))}
     labelledBy="plan-editor-title" onClose={onClose} onSubmit={submit} className="plan-editor draft-plan-sheet">{requestClose => <>
     <header className="sheet-header"><h2 id="plan-editor-title">{isNew ? "Nowy plan" : "Edytuj plan"}</h2><button type="button" className="icon-button" aria-label="Zamknij" onClick={requestClose}><X size={18}/></button></header>
     <div className="sheet-body">
@@ -65,18 +62,21 @@ export function PlanEditor({ plan, isNew, exercises, onPersist, onSaved, onClose
             <label key={key}>{label}<input type="number" inputMode="numeric" min={min} max={max} required value={draft.targets?.[id]?.[key] ?? exercise?.[key] ?? fallback}
               onChange={event => change("targets",{ ...draft.targets, [id]: { sets:exercise?.sets || 3,reps:exercise?.reps || 10,rest:exercise?.rest ?? 90,
                 ...draft.targets?.[id],[key]:event.target.value === "" ? "" : Number(event.target.value) } })}/></label>)}</div>
-          {draft.targets?.[id]?.repsMax && <small>Zakres powtórzeń kończy się na {draft.targets[id].repsMax}</small>}
+          <label className="plan-extra-target">Maks. powtórzeń (opcjonalnie)<input type="number" inputMode="numeric" min={draft.targets?.[id]?.reps ?? exercise?.reps ?? 1} max="1000" value={draft.targets?.[id]?.repsMax ?? ""} onChange={event => {
+            const next = {sets:exercise?.sets ?? 3,reps:exercise?.reps ?? 10,rest:exercise?.rest ?? 90,...draft.targets?.[id]};
+            if (event.target.value === "") delete next.repsMax;
+            else next.repsMax = Number(event.target.value);
+            change("targets",{...draft.targets,[id]:next});
+          }}/></label>
         </div>;
       })}</div>
       <button type="button" className="secondary-cta" onClick={() => setPicking(!picking)} aria-expanded={picking}><Plus size={16}/> Dodaj ćwiczenie z bazy</button>
       {picking && <>
-        <label className="search-box"><Search size={18}/><input aria-label="Szukaj ćwiczenia do planu" value={query} onChange={event => setQuery(event.target.value)} placeholder="Szukaj ćwiczenia"/></label>
-        <div className="p2-grid"><label>Partia<select value={category} onChange={event => setCategory(event.target.value)}><option value="">Wszystkie</option>{[...new Set(exercises.map(item => item.category))].map(item => <option key={item}>{item}</option>)}</select></label>
-          <label>Sprzęt<select value={equipment} onChange={event => setEquipment(event.target.value)}><option value="">Wszystkie</option>{[...new Set(exercises.map(item => item.equipment))].map(item => <option key={item}>{item}</option>)}</select></label></div>
+        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do planu" scopeLabel="Zakres katalogu planu"/>
         <div className="session-exercise-picker" aria-label="Wyniki katalogu planu">{available.map(exercise =>
           <button type="button" key={exercise.id} aria-label={"Dodaj do planu: " + exercise.name} onClick={() => {
             change("exercises",[...draft.exercises,exercise.id]); setPicking(false);
-          }}><ExerciseThumb exercise={exercise} decorative/><span>{exercise.name}<small>{exercise.category} · {exercise.equipment}</small></span></button>)}</div>
+          }}><ExerciseThumb exercise={exercise} decorative/><span>{exercise.name}<small>{exercise.category} · {exercise.equipment}</small></span></button>)}{!available.length && <p className="empty-state">Brak pasujących ćwiczeń do dodania.</p>}</div>
       </>}
       {error && <p className="form-error" role="alert">{error}</p>}
     </div>

@@ -89,8 +89,8 @@ try {
     await shot("07-klawiatura-symulacja");
     await page.locator(":focus").evaluate(el => el.blur());
     await page.setViewportSize({width,height});
-    const picker = page.getByLabel("Ćwiczenia w sesji",{exact:true});
-    await picker.selectOption({index:await picker.locator("option").count()-1});
+    await click("Ćwiczenia w sesji");
+    await page.getByRole("dialog",{name:"Ćwiczenia w sesji"}).locator(".session-exercise-picker button").last().click();
     await page.locator(".content").evaluate(el => {el.scrollTop = 0;});
     assert.equal(await page.locator(".workout-next").count(),0);
     await shot("06-ostatnie-cwiczenie");

@@ -110,7 +110,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
     {currentIndex<0 && restModule}
     {!exercise.sets.length && <p className="series-all-complete">Brak serii. Dodaj serię albo przejdź do kolejnego ćwiczenia.</p>}
     {error && !removing && <p className="form-error" role="alert">{error}</p>}
-    <button type="button" className="add-set" disabled={exercise.skipped} onClick={()=>{if(persist(current => {
+    <button type="button" className="add-set" disabled={editing != null || !canAppendSeries(exercise)} onClick={()=>{if(persist(current => {
       if (!canAppendSeries(current)) throw new Error("Zapisz lub usuń bieżący szkic, aby dodać następną serię.");
       return appendSeries(current, previous);
     })){if(document.activeElement?.tagName==="INPUT")document.activeElement.blur();}}}><Plus size={18}/> Dodaj serię</button>

@@ -1,21 +1,18 @@
 import { useState } from "react";
-import { ArrowLeft, Check, Search, X } from "lucide-react";
+import { ArrowLeft, Check, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet";
+import { ExerciseFilters, matchesExercise } from "./ExerciseFilters.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { hasSessionSets, sessionTargets } from "./sessionActions.js";
 import "./ExerciseSessionPanels.css";
 
-export function SessionExerciseEditor({ mode, session, exercise, exercises, onClose, onApply }) {
+export function SessionExerciseEditor({ mode, session, exercise, exercises, favourites, recent, onClose, onApply }) {
   const [selected, setSelected] = useState(mode === "parameters" ? exercise : null);
-  const [query, setQuery] = useState("");
-  const [category, setCategory] = useState("Wszystkie");
-  const [equipment, setEquipment] = useState("");
+  const [filters,setFilters] = useState({ query: "", scope: "all" });
   const [values, setValues] = useState({ sets: exercise.targetSets ?? exercise.sets.length, reps: exercise.reps, rest: exercise.rest ?? 90 });
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
-  const categories = ["Wszystkie", ...new Set(exercises.map(e => e.category))];
-  const filtered = exercises.filter(e => (category === "Wszystkie" || e.category === category) && (!equipment || e.equipment === equipment)
-    && `${e.name} ${e.category} ${e.equipment}`.toLocaleLowerCase("pl-PL").includes(query.toLocaleLowerCase("pl-PL")));
+  const filtered = exercises.filter(item => matchesExercise(item,filters,favourites,recent));
   const needsConfirmation = mode === "replace" && hasSessionSets(exercise);
   const choose = entry => {
     setSelected(entry); setValues({ sets: Number(entry.sets) || 3, reps: Number(entry.reps) || 10, rest: entry.rest ?? 90 }); setError(""); setConfirmed(false);
@@ -37,10 +34,7 @@ export function SessionExerciseEditor({ mode, session, exercise, exercises, onCl
       <p className="session-only-hint">Tylko bieżący trening. Oryginalny plan pozostaje bez zmian.</p>
       {mode === "replace" && <div className="session-current-exercise"><small>Zastępowane ćwiczenie</small><b>{exercise.name}</b></div>}
       {!selected ? <>
-        <label className="search-box"><Search size={20} /><input aria-label="Szukaj ćwiczenia do sesji" placeholder="Szukaj ćwiczenia…" value={query} onChange={e => setQuery(e.target.value)} /></label>
-        <div className="category-scroll" aria-label="Kategorie ćwiczeń">{categories.map(item => <button type="button" key={item} className={category === item ? "selected" : ""} aria-pressed={category === item} onClick={() => setCategory(item)}>{item}</button>)}</div>
-        <label>Sprzęt<select value={equipment} onChange={event => setEquipment(event.target.value)}><option value="">Wszystkie</option>
-          {[...new Set(exercises.map(item => item.equipment))].map(item => <option key={item}>{item}</option>)}</select></label>
+        <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do sesji" scopeLabel="Zakres katalogu sesji"/>
         <div className="session-exercise-picker">{filtered.map(entry => {
           const existing = session.exercises.some(e => e.id === entry.id);
           return <button type="button" key={entry.id} disabled={existing} onClick={() => choose(entry)} aria-label={`Wybierz: ${entry.name}`}>
@@ -49,7 +43,7 @@ export function SessionExerciseEditor({ mode, session, exercise, exercises, onCl
         })}{!filtered.length && <p className="empty-state">Brak pasujących ćwiczeń. Zmień wyszukiwanie lub kategorię.</p>}</div>
       </> : <>
         {mode !== "parameters" && <button type="button" className="workout-menu-action" onClick={() => { setSelected(null); setConfirmed(false); }}><ArrowLeft size={20} /> Wybierz inne ćwiczenie</button>}
-        <h3>{selected.name}</h3>
+        <div className="session-selected"><ExerciseThumb exercise={selected} decorative/><h3>{selected.name}</h3></div>
         <div className="session-target-fields">{[["sets", "Docelowe serie", 1, 50], ["reps", "Docelowe powtórzenia", 1, 1000], ["rest", "Przerwa (sekundy)", 0, 3600]].map(([key, label, min, max]) => <label key={key}>{label}<input name={key} inputMode="numeric" type="number" min={min} max={max} step="1" required value={values[key]} onChange={e => setValues(current => ({ ...current, [key]: e.target.value }))} /></label>)}</div>
         {mode === "parameters" && <p className="sheet-hint">Nowy cel nie nadpisuje wpisanych wyników. Mniejsza liczba docelowych serii nie usuwa istniejących. Dodatkowe serie korzystają z nowego celu powtórzeń.</p>}
         {needsConfirmation && <div className="session-replacement-warning"><p>{exercise.sets.some(row => row.completed)

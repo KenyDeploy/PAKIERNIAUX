@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { SmoothChart } from "./SmoothChart";
 import { measurementChange } from "./training";
+import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { exercisePhotoStyle } from "./exercisePhotos";
 import { isCustomPhoto } from "./photoUpload.js";
 
@@ -30,21 +31,7 @@ export function BodyProgress({ measurements }) {
   </section>;
 }
 export function TrendChart(props) { return <SmoothChart {...props}/>; }
-export function ExerciseVisual({ exercise, photoFit }) {
+export function ExerciseVisual({ exercise }) {
   const photo = exercisePhotoStyle(exercise);
-  if (photo) return <figure className="exercise-visual"><div className="exercise-photo" role="img" aria-label={exercise.name} style={{...photo,...(photoFit && isCustomPhoto(exercise.customPhoto) ? {backgroundSize:photoFit} : {})}} /><figcaption>{isCustomPhoto(exercise.customPhoto) ? "Twoje zdjęcie" : "Wizualizacja AI"}</figcaption></figure>;
-  const isLeg = exercise.category === "Nogi", isBack = exercise.category === "Plecy";
-  return <figure className="exercise-visual">
-    <svg viewBox="0 0 320 150" role="img" aria-label={`Ilustracja partii: ${exercise.category}`}>
-      <defs><radialGradient id="exerciseGlow"><stop stopColor="#40592d" stopOpacity=".6"/><stop offset="1" stopColor="#111710" stopOpacity="0"/></radialGradient></defs>
-      <ellipse cx="160" cy="90" rx="135" ry="65" fill="url(#exerciseGlow)"/>
-      <path d="M60 136 H260" stroke="#44513a" strokeWidth="2"/>
-      <g stroke="#99aa8b" strokeWidth="9" strokeLinecap="round" fill="none">
-        <circle cx="162" cy="29" r="12" fill="#758b66" strokeWidth="2"/>
-        <path d={isLeg ? "M162 49 L150 79 L177 99 L158 130 M150 79 L122 103 L130 130 M158 53 L129 43 L103 44 M158 53 L190 44 L213 44" : isBack ? "M162 49 V86 M162 57 L130 42 L117 17 M162 57 L194 42 L207 17 M162 86 L137 120 L117 129 M162 86 L187 120 L207 129" : "M162 49 V86 M162 57 L129 71 L110 52 M162 57 L195 71 L214 52 M162 86 L143 130 M162 86 L181 130"}/>
-      </g>
-      <g stroke="var(--accent)" strokeWidth="8" strokeLinecap="round"><path d={isLeg ? "M68 39 H249" : isBack ? "M91 12 H231" : "M95 44 H121 M203 44 H229"}/></g>
-      <text x="16" y="23" fill="var(--accent)" fontSize="10" letterSpacing="2">{exercise.category.toUpperCase()}</text>
-    </svg><figcaption>{exercise.equipment} · ilustracja partii mięśniowej</figcaption>
-  </figure>;
+  return <figure className="exercise-visual"><ExerciseThumb exercise={exercise} className="exercise-photo"/>{photo && <figcaption>{isCustomPhoto(exercise.customPhoto) ? "Twoje zdjęcie" : "Wizualizacja AI"}</figcaption>}</figure>;
 }

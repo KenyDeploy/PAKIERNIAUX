@@ -1,5 +1,4 @@
 /* Active training only. Other tabs retain their existing surfaces and layout. */
-.app-shell.is-workout{--surface:#101112;--surface2:#1b1d1d;--line:#2b2e2d;background:#080909}
 .app-shell.is-workout .topbar{background:#080909f5;min-height:70px;padding-top:calc(9px + env(safe-area-inset-top));padding-bottom:9px}
 .app-shell.is-workout .workout-clock{background:#101112;border-color:var(--line);border-top-color:var(--accent);border-right-color:var(--accent)}
 .app-shell.is-workout .icon-button{background:#111313}

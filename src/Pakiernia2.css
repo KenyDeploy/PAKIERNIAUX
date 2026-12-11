@@ -1,10 +1,13 @@
 .app-shell.pakiernia2 {
-  --bg: #101216;
-  --surface: #1b1e24;
-  --surface2: #252a32;
-  --line: #333a45;
-  --muted: #aab4c2;
-  --text: #f3f5f8;
+  --bg: #101518;
+  --surface: #1a2024;
+  --surface2: #222b30;
+  --line: #303a40;
+  --muted: #a6b0b6;
+  --text: #f5f7f8;
+  --card-fill: linear-gradient(145deg,var(--surface2),var(--surface) 72%);
+  --action-fill: linear-gradient(175deg,color-mix(in srgb,var(--accent) 78%,white),color-mix(in srgb,var(--accent) 88%,#173438));
+  color-scheme: dark;
   --on-accent: #11161d;
   --accent-soft: color-mix(in srgb, var(--accent) 10%, var(--surface));
   --accent-border: color-mix(in srgb, var(--accent) 45%, var(--line));
@@ -27,18 +30,19 @@
   width: min(100%, 470px); left: 50%; right: auto; transform: translateX(-50%);
   grid-template-columns: repeat(5, minmax(0, 1fr));
   padding: 5px 5px calc(5px + env(safe-area-inset-bottom));
-  background: var(--bg); border-color: var(--line);
+  background: var(--card-fill); border-color: var(--line); height: auto; min-height: 59px;
 }
 .app-shell.pakiernia2 .bottom-nav button { min-height: 51px; padding: 4px; font-size: 11px; min-width: 0; border-radius: 10px; }
-.app-shell.pakiernia2 .bottom-nav button.active { background: var(--accent-soft); color: var(--accent); }
+.app-shell.pakiernia2 .bottom-nav button.active { background: none; color: var(--accent); }
+.app-shell.pakiernia2 .bottom-nav button { color: var(--muted); justify-content: center; }
 .app-shell.pakiernia2 :is(.card, .plan-card, .exercise-row, .history-row, .dashboard-week, .dashboard-metric, .dashboard-progress-card) {
-  background: var(--surface); border-color: var(--line); border-radius: var(--radius);
+  background: var(--card-fill); border-color: var(--line); border-radius: var(--radius);
 }
 .app-shell.pakiernia2 .dashboard-plan { border-color: var(--accent-border); }
-.app-shell.pakiernia2 .primary-cta { min-height: 46px; border-radius: 11px; background: var(--accent); color: var(--on-accent); font-weight: 720; box-shadow: none; }
+.app-shell.pakiernia2 .primary-cta { min-height: 46px; border-radius: 11px; background: var(--action-fill); color: var(--on-accent); font-weight: 720; box-shadow: none; }
 .app-shell.pakiernia2 .secondary-cta { min-height: 44px; border-radius: 10px; box-shadow: none; }
 .app-shell.pakiernia2 .dashboard-start { background: var(--accent); color: var(--on-accent); }
-.app-shell.pakiernia2 .dashboard-welcome h1, .app-shell.pakiernia2 .page-heading h1 { font-size: clamp(29px, 8vw, 37px); letter-spacing: -.05em; margin: 0; line-height: 1.12; }
+.app-shell.pakiernia2 .dashboard-welcome h1, .app-shell.pakiernia2 .page-heading h1 { font-size: clamp(24px, 6vw, 29px); letter-spacing: -.05em; margin: 0; line-height: 1.12; }
 .pakiernia2 .dashboard-welcome small, .pakiernia2 .dashboard-last { color: var(--muted); }
 .pakiernia2 .dashboard-welcome small { text-transform: capitalize; }
 .pakiernia2 .dashboard-last { display: block; padding-block-start: 5px; font-size: 11px; }
@@ -86,7 +90,7 @@
 .history-fields label { min-width: 0; }
 .history-result { padding-block: 6px; border-top: 1px solid var(--line); }
 .history-row .history-options { justify-self: end; }
-.app-shell.pakiernia2 .p2-exercise-thumb { position: relative; flex: 0 0 63px; width: 63px; aspect-ratio: 3/2; height: auto; overflow: hidden; border-radius: 7px; padding: 0; background: var(--bg); }
+.app-shell.pakiernia2 .p2-exercise-thumb { position: relative; flex: 0 0 63px; width: 63px; aspect-ratio: 3/2; height: auto; overflow: hidden; border-radius: 8px; padding: 0; background: #0c1114; }
 .p2-exercise-thumb img { display: block; position: absolute; width: 200%; max-width: none; height: 300%; }
 .p2-exercise-custom img { inset: 0; width: 100%; height: 100%; object-fit: contain; }
 .p2-exercise-placeholder { display: inline-grid; place-items: center; width: 63px; aspect-ratio: 3/2; color: var(--muted); background: var(--bg); border-radius: 7px; }

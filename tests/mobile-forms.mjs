@@ -51,7 +51,7 @@ await page.getByRole('dialog',{name:'Czas i przerwa'}).getByRole('button',{name:
  dialog=page.getByRole('dialog',{name:'Zakończyć trening?'});
  assert.match(await dialog.innerText(),/Niezatwierdzone serie/);
  await dialog.getByRole('button',{name:'Zapisz trening',exact:true}).click();
- await page.getByText('Dobra robota!').waitFor();
+ await page.getByText('Trening zapisany').waitFor();
  let saved=await cache();
  assert.equal(saved.workouts[0].exercises.reduce((sum,e)=>sum+e.sets.length,0),8,'Unchecked prefilled sets must not be included');
  await page.setViewportSize({width:375,height:500});

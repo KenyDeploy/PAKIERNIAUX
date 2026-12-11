@@ -6,9 +6,15 @@ export const durationForStats = workout => {
   return workout.durationStatus !== "review" && Number.isFinite(duration) && duration >= 0
     && (duration <= MAX_WORKOUT_SECONDS || workout.durationStatus === "verified") ? duration : null;
 };
+export function formatWorkoutDuration(seconds) {
+  const rounded = Math.round(seconds);
+  const minutes = Math.floor(rounded / 60);
+  const remaining = rounded % 60;
+  return minutes ? minutes + " min" + (remaining ? " " + remaining + " s" : "") : remaining + " s";
+}
 export const durationLabel = workout => durationForStats(workout) == null
   ? workout.durationSeconds == null ? "Brak czasu" : "Czas do weryfikacji"
-  : `${Math.floor(workout.durationSeconds / 60)} min`;
+  : formatWorkoutDuration(workout.durationSeconds);
 
 export function attendanceData(data) {
   if (Array.isArray(data.manualCompletedDays)) return data;

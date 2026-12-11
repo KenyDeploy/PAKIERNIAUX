@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Pencil, Plus, Trash2, UserRound, X } from "lucide-react";
+import { ChevronRight, Pencil, Plus, Ruler, Trash2, UserRound, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet";
 import { TrendChart } from "./Visuals";
 import { BodyModelView } from "./BodyModelView";
@@ -32,6 +32,11 @@ export function MeasurementsPage({ data, today, onPersist, owner }) {
   const from = candidateFrom > to ? to : candidateFrom;
   const before = bodyState(rows, from, true), after = bodyState(rows, to, true);
   const compared = compareBodyStates(before, after);
+  const overview = [...new Set(["weight","waist","chest",...metrics.map(item => item.key)])].flatMap(key => {
+    const info = metrics.find(item => item.key === key);
+    const reading = measurementProgress(rows,key,today);
+    return info && reading.latest ? [{ ...info,...reading }] : [];
+  }).slice(0,3);
   const progress = measurementProgress(rows, metric.key, today);
   const shown = comparing && dates.length ? which === "then" ? before : after : current;
   const shownProgress = measurementProgress(rows, metric.key, shown.sources[metric.key]?.date || "0000-00-00");
@@ -50,12 +55,15 @@ export function MeasurementsPage({ data, today, onPersist, owner }) {
   const dateControls = <div className="body-date-controls"><label>Data: Wtedy<select aria-label="Data: Wtedy" value={from} disabled={!dates.length} onChange={e => setFrom(e.target.value)}>{!dates.length && <option value="">Brak pomiarów</option>}{dates.map(date => <option key={date} value={date} disabled={date > to}>{dateLabel(date)}</option>)}</select></label><label>Data: Teraz<select aria-label="Data: Teraz" value={to} disabled={!dates.length} onChange={e => setTo(e.target.value)}>{!dates.length && <option value="">Brak pomiarów</option>}{dates.map(date => <option key={date} value={date} disabled={date < from}>{dateLabel(date)}</option>)}</select></label></div>;
   const reading = <section className="measurement-latest-value body-reading body-selected-point" aria-label="Wybrany pomiar i zmiany"><span>{metric.label} · {comparing?which==="then"?"wtedy":"teraz":"aktualnie"}</span><b>{format(shown.values[metric.key])} <small>{shown.values[metric.key] != null && metric.unit}</small></b><small>{shown.sources[metric.key] ? "Pomiar z "+dateLabel(shown.sources[metric.key].date) : tab==="previous"?"Brak wcześniejszego pomiaru tej części ciała":"Brak zapisanego pomiaru"}</small><div className="body-reading-deltas"><div><span>Od poprzedniego</span><b>{signed(shown.values[metric.key]==null?null:shownProgress.deltaPrevious)} <small>{shownProgress.deltaPrevious!=null && shown.values[metric.key]!=null && metric.unit}</small></b></div><div><span>Od początku</span><b>{signed(shown.values[metric.key]==null?null:shownProgress.deltaStart)} <small>{shownProgress.deltaStart!=null && shown.values[metric.key]!=null && metric.unit}</small></b></div></div><p data-testid="measurement-change">{delta == null ? "Potrzebne dwa pomiary do porównania" : signed(delta)+" "+metric.unit+" względem poprzedniego zapisu"}</p></section>;
   return <div className="measurements-page">
-    <header className="body-page-heading"><div><span className="eyebrow">RZECZYWISTE POMIARY</span><h1>Pomiary ciała</h1></div><button type="button" className="body-icon-action" aria-label="Profil sylwetki" onClick={() => setDialog("profile")}><UserRound size={21} /></button></header>
+    <header className="body-page-heading"><div><h1>Sylwetka</h1></div><button type="button" className="body-icon-action" aria-label="Profil sylwetki" onClick={() => setDialog("profile")}><UserRound size={21} /></button></header>
     <div className="body-tabs body-view-modes p2-body-modes" role="tablist" aria-label="Widoki pomiarów">{[["history","Pomiary"],["photos","Zdjęcia"],["figure","Model"]].map(([key,label]) => <button type="button" role="tab" aria-selected={tab === key} key={key} onClick={() => {setTab(key);setComparing(false);}}>{label}</button>)}</div>
     {tab === "photos" && <ProgressPhotos owner={owner} data={data} today={today} onPersist={onPersist}/>}
-    {tab !== "photos" && <><div className="p2-grid"><button type="button" className="primary-cta body-add-measurement" onClick={() => edit(null)}><Plus size={20} /> Dodaj pomiar</button>
+    {tab !== "photos" && <><div className="p2-grid"><button type="button" className="primary-cta body-add-measurement" onClick={() => edit(null)}><Plus size={20} /> {rows.length ? "Dodaj pomiar" : "Dodaj pierwszy pomiar"}</button>
       <button type="button" className="secondary-cta" onClick={() => {setEntry(null);setDialog("weight");}}>+ Sama waga</button></div>
-    {tab === "history" && <section className="p2-card">
+    {tab === "history" && !rows.length && <div className="s2-card s2-empty"><Ruler size={25}/><h2>Pierwszy pomiar</h2><p>Dodaj masę lub obwód, aby zobaczyć historię i porównać zmiany.</p></div>}
+    {tab === "history" && rows.length > 0 && <div className="body-overview">{overview.map(item => <button key={item.key} type="button" className="s2-card" aria-pressed={metric.key === item.key} onClick={() => {chooseMetric(item.key);window.requestAnimationFrame(() => document.querySelector(".body-list-panel")?.scrollIntoView({block:"start"}));}}>
+      <small>{item.label}</small><strong>{format(item.value)} {item.unit}</strong><small>{dateLabel(item.latest.date)}</small>{item.deltaPrevious != null && <span>{signed(item.deltaPrevious)} {item.unit}</span>}<ChevronRight size={15}/></button>)}</div>}
+    {tab === "history" && rows.length > 0 && <details className="p2-card body-full-measurements" open={comparing || undefined}><summary>Pełna lista pomiarów</summary>
       <div className="p2-heading"><h2>Aktualne wymiary</h2><button type="button" aria-expanded={comparing} onClick={() => setComparing(!comparing)}>Porównaj daty</button></div>
       {comparing && dateControls}
       <div className="body-comparison-table"><table><thead><tr><th>Pomiar</th><th>{comparing ? "Wybrana data" : "Aktualnie"}</th><th>Zmiana</th></tr></thead>
@@ -65,10 +73,10 @@ export function MeasurementsPage({ data, today, onPersist, owner }) {
           return <tr key={item.key}><th><button type="button" onClick={() => {chooseMetric(item.key);document.querySelector(".body-list-panel")?.scrollIntoView();}}>{item.label}</button></th>
             <td>{format(value)} {value != null && item.unit}</td><td>{previous == null || value == null ? "—" : signed(value-previous)}</td></tr>;
         })}</tbody></table></div>
-    </section>}
-    <label className="body-metric-select">Wybrany pomiar<select aria-label="Wybierz pomiar" value={metric.key} onChange={e => chooseMetric(e.target.value)}>{metrics.map(item => <option value={item.key} key={item.key}>{item.label} ({item.unit})</option>)}</select></label>
+    </details>}
+    {(tab !== "history" || rows.length > 0) && <label className="body-metric-select">Wybrany pomiar<select aria-label="Wybierz pomiar" value={metric.key} onChange={e => chooseMetric(e.target.value)}>{metrics.map(item => <option value={item.key} key={item.key}>{item.label} ({item.unit})</option>)}</select></label>}
 
-    {tab === "history" && reading}
+    {tab === "history" && rows.length > 0 && reading}
     {tab !== "history" && <section className="body-figure-panel" aria-label="Interaktywne punkty pomiarowe">
       <div className="body-model-toolbar"><details className="body-model-options"><summary>Zmień ilustrację</summary><div className="body-toggle" aria-label="Wariant ilustracji"><button type="button" aria-pressed={model==="male"} onClick={()=>chooseModel("male")}>Mężczyzna</button><button type="button" aria-pressed={model==="female"} onClick={()=>chooseModel("female")}>Kobieta</button><button type="button" aria-pressed={model==="neutral"} onClick={()=>chooseModel("neutral")}>Neutralny</button></div></details><div className="body-toggle body-side-toggle"><button type="button" aria-pressed={view === "front"} onClick={() => setView("front")}>Przód</button><button type="button" aria-pressed={view === "back"} onClick={() => setView("back")}>Tył</button></div></div>
       {error && !dialog && <p className="form-error" role="alert">{error}</p>}
@@ -79,7 +87,7 @@ export function MeasurementsPage({ data, today, onPersist, owner }) {
       <p className="body-hint body-static-note">Ilustracja pozostaje statyczna. Postęp pokazują zapisane wartości i wykres; sylwetka nie zmienia kształtu.</p>
     </section>}
     {comparing && <section className="body-history-panel"><h2>Różnice pomiarów</h2><div className="body-comparison-table"><table><caption>Wtedy / Teraz — rzeczywiste pomiary</caption><thead><tr><th>Pomiar</th><th>Wtedy</th><th>Teraz</th><th>Różnica</th></tr></thead><tbody>{compared.filter(item => metrics.some(m => m.key === item.key)).map(item => <tr key={item.key}><th>{item.label} ({item.unit})</th><td>{format(item.before)}</td><td>{format(item.after)}</td><td>{signed(item.delta)}</td></tr>)}</tbody></table></div></section>}
-    {tab === "history" && <section className="body-list-panel"><header className="body-section-title"><h2>{metric.label} — progres</h2><span>{progress.readings.length} zapisów</span></header><TrendChart ranges points={[...previous].reverse().map(row => ({ date: dateLabel(row.date), time:new Date(`${row.date}T12:00:00`).getTime(), value: bodyNumber(row, metric.key) }))} unit={metric.unit} /><p className="body-trend" data-testid="body-trend">{trendText}</p>
+    {tab === "history" && rows.length > 0 && <section className="body-list-panel"><header className="body-section-title"><h2>{metric.label} — progres</h2><span>{progress.readings.length} zapisów</span></header>{previous.length > 1 ? <TrendChart ranges points={[...previous].reverse().map(row => ({ date: dateLabel(row.date), time:new Date(`${row.date}T12:00:00`).getTime(), value: bodyNumber(row, metric.key) }))} unit={metric.unit} /> : <p className="empty-state">{previous.length ? "Pierwszy zapis z " + dateLabel(previous[0].date) : "Brak zapisu dla tego pomiaru."}</p>}<p className="body-trend" data-testid="body-trend">{trendText}</p>
       <div className="body-measurement-table"><table><caption>Historia pomiarów — {metric.label}</caption><thead><tr><th>Data</th><th>Wartość</th><th>Akcje</th></tr></thead><tbody>{rows.map((row,index) => <tr key={row.id ?? index}><td>{dateLabel(row.date)}{row.note && <small>{row.note}</small>}</td><td>{format(bodyNumber(row,metric.key))} {bodyNumber(row,metric.key) != null && metric.unit}</td><td><button type="button" className="body-icon-action" aria-label={"Edytuj pomiar "+row.date+" ("+(index+1)+")"} onClick={() => edit(row)}><Pencil size={17} /></button><button type="button" className="body-icon-action" aria-label={"Usuń pomiar "+row.date+" ("+(index+1)+")"} onClick={() => { setEntry({ row, reference:measurementRef(data.measurements,row) }); setError(""); setDialog("delete"); }}><Trash2 size={17} /></button></td></tr>)}</tbody></table></div>{!rows.length && <p className="empty-state">To miejsce na Twój pierwszy pomiar. Zacznij od jednego obwodu lub masy ciała.</p>}
     </section>}
     <details className="body-profile-options"><summary>Profil i konfiguracja</summary>    <section className="body-profile-summary"><button type="button" onClick={() => setDialog("profile")}><b>{bodyGoals[profile.goal] || "Twój profil i cel"}</b><small>{profile.heightCm ? format(profile.heightCm)+" cm · " : ""}Ustawienia sylwetki</small></button><span data-testid="profile-current-weight">Masa: {format(current.values.weight)} {current.values.weight != null && "kg"}{current.sources.weight && <small>z {dateLabel(current.sources.weight.date)}</small>}</span></section>

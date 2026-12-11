@@ -15,8 +15,8 @@ export function trainingAttendance(workouts, completedDays) {
 export const volume = rows => rows.reduce((sum, row) => sum + (row.completed ? number(row.weight) * number(row.reps) : 0), 0);
 export function lastExercise(workouts, id) {
   return [...workouts].sort((a, b) => new Date(b.completedAt || b.startedAt) - new Date(a.completedAt || a.startedAt))
-    .flatMap(workout => workout.exercises.filter(e => e.id === id).map(e => ({ ...e, date: workout.completedAt })))
-    .find(e => e.sets.some(s => s.completed));
+    .flatMap(workout => workout.exercises.filter(e => String(e.id) === String(id) && !e.skipped).map(e => ({ ...e, date: workout.completedAt })))
+    .find(e => e.sets.some(s => s.completed && !s.skipped));
 }
 export function createSession(plan, exercises, workouts, now = Date.now()) {
   const selected = plan.exercises.map(id => exercises.find(e => e.id === id)).filter(Boolean);
@@ -25,7 +25,7 @@ export function createSession(plan, exercises, workouts, now = Date.now()) {
     id: crypto.randomUUID(), plan: { ...plan, exercises: selected.map(e => e.id) },
     startedAt: now, lastActivityAt: now, index: 0,
     exercises: selected.map(exercise => {
-      const last = lastExercise(workouts, exercise.id)?.sets.filter(s => s.completed) || [];
+      const last = lastExercise(workouts, exercise.id)?.sets.filter(s => s.completed && !s.skipped) || [];
       const target = plan.targets?.[exercise.id] || exercise;
       return { ...exercise, targetSets: target.sets || 3, reps: target.reps, rest: target.rest ?? 90,
         ...(target.repsMax ? { repsMax: target.repsMax } : {}),
@@ -38,7 +38,7 @@ export function completeSession(session, now = Date.now()) {
   const exercises = session.exercises.filter(e => !e.skipped).map(e => {
     // Keep the image in the library, not duplicated in every completed workout.
     const { customPhoto, ...snapshot } = e;
-    return { ...snapshot, sets: e.sets.filter(s => s.completed && !s.skipped && validSet(s)) };
+    return { ...snapshot, sets: e.sets.flatMap((row,index) => row.completed && !row.skipped && validSet(row) ? [{...row,seriesNumber: index + 1}] : []) };
   }).filter(e => e.sets.length);
   if (!exercises.length) return null;
   return { ...session, exercises, completedAt: now,

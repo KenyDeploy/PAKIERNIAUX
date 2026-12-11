@@ -132,10 +132,10 @@ export function ProgressPhotos({ owner, data, today, onPersist }) {
     } catch (cause) { setError(cause.message); }
   }
   return <>
-    <div className="p2-heading"><h2>Zdjęcia progresu</h2><button type="button" onClick={() => {setError("");setDraftDate(today);setDialog("upload");}}><Camera size={18}/> Dodaj zdjęcia</button></div>
+    <div className="p2-heading"><h2>Zdjęcia sylwetki</h2></div>
     {late && <p className="p2-card">Dzisiaj przypada termin kolejnych zdjęć.</p>}
     <SectionNav label="Ujęcie zdjęcia" options={angles} value={angle} onChange={setAngle} />
-    <div className="p2-grid p2-compare">{selected.map((row,index) => <section key={index}>
+    <div className="p2-grid p2-compare progress-compare">{selected.map((row,index) => <section key={index}>
       <label>{index ? "Data porównania" : "Data odniesienia"}<select value={(index ? right : left) || ""} disabled={!dates.length}
         onChange={event => (index ? setTo : setFrom)(event.target.value)}>
         {!dates.length && <option value="">Brak zdjęć</option>}{dates.map(date => <option key={date} value={date}>{dateLabel(date)}</option>)}
@@ -145,10 +145,11 @@ export function ProgressPhotos({ owner, data, today, onPersist }) {
       {row && <div className="p2-grid"><button type="button" aria-label={`Pobierz zdjęcie ${index + 1}`} onClick={() => download(row)}><Download size={17}/></button>
         <button type="button" onClick={() => { setError(""); setDialog(row); }}>Usuń</button></div>}
     </section>)}</div>
+    <button className="primary-cta" type="button" onClick={() => {setError("");setDraftDate(today);setDialog("upload");}}><Camera size={19}/> Dodaj zdjęcia</button>
     <label className="p2-card p2-reminder">Tygodniowe przypomnienie<select value={reminder ?? ""} onChange={event => {
       const progressPhotoReminder = event.target.value || null;
       onPersist(current => ({ ...current,preferences:{...current.preferences,progressPhotoReminder} }));
-    }}><option value="">Wyłączone</option>{days.map(([value,name]) => <option key={value} value={value}>{name}</option>)}</select></label>
+    }}><option value="">Wyłączone</option>{days.map(([value,name]) => <option key={value} value={value}>{name}</option>)}</select><small>Przypomnienie pojawia się po otwarciu aplikacji. Zdjęcia są prywatne {owner ? "na koncie" : "na tym urządzeniu"}.</small></label>
     {data.progressPhotoDeletes?.length > 0 && <p role="status">Usuwanie zdjęć oczekuje na zapis pliku.</p>}
     {error && !dialog && <p className="form-error" role="alert">{error}</p>}
     {dialog && <DialogSheet labelledBy="progress-photo-title" className="p2-form" onClose={close} onSubmit={dialog === "upload" ? submit : undefined}>

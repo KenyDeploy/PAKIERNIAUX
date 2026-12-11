@@ -26,8 +26,14 @@ export function updateSeriesField(exercise, index, field, value) {
   } : row) };
 }
 
+export function seriesSuggestion(exercise, previous, index) {
+  const historical = previous?.find((row,position) => (row.index ?? position + 1) === index + 1);
+  const fallback = previous && exercise.sets.findLast((row,position) => position < index && row.completed && !row.skipped);
+  return historical ? { row: historical, historical: true } : fallback ? { row: fallback, historical: false } : null;
+}
+
 export function appendSeries(exercise, previous) {
-  const suggestion = previous?.[exercise.sets.length] || (previous ? exercise.sets.findLast(row => row.completed && !row.skipped) : null);
+  const suggestion = seriesSuggestion(exercise,previous,exercise.sets.length)?.row;
   return { ...exercise, activeSetIndex: exercise.sets.length, sets: [...exercise.sets, {
     id: crypto.randomUUID(), weight: String(suggestion?.weight ?? ""), reps: String(suggestion?.reps ?? exercise.reps ?? 10),
     ...(suggestion?.weight != null ? { weightSuggested: true } : {}), repsSuggested: true, completed: false,
@@ -35,8 +41,7 @@ export function appendSeries(exercise, previous) {
 }
 
 export function canAppendSeries(exercise) {
-  const pending = activeSeriesIndex(exercise);
-  return pending < 0 || !seriesNeedsConfirmation(exercise.sets[pending]);
+  return !exercise.skipped && activeSeriesIndex(exercise) < 0;
 }
 
 export const seriesReference = (exercise, index) => ({ id: exercise.sets[index].id, index, signature: JSON.stringify(exercise.sets[index]) });

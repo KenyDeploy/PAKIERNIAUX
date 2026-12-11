@@ -11,7 +11,8 @@ export function planFormValues(plan, exercises) {
   return { name: plan.name ?? "", days: plan.days ?? "", duration: plan.duration ?? "", rotation: plan.rotation ?? "", exercises: plan.exercises,
     targets: Object.fromEntries(plan.exercises.map(id => {
       const exercise = exercises.find(item => item.id === id);
-      return [id, Object.fromEntries([["sets",3],["reps",10],["rest",90]].map(([key,fallback]) => [key, plan.targets?.[id]?.[key] ?? exercise?.[key] ?? fallback]))];
+      const fields = Object.fromEntries([["sets",3],["reps",10],["rest",90]].map(([key,fallback]) => [key, plan.targets?.[id]?.[key] ?? exercise?.[key] ?? fallback]));
+      return [id,{...fields,repsMax:plan.targets?.[id]?.repsMax ?? ""}];
     })) };
 }
 

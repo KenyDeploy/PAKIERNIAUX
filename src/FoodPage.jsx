@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ChevronLeft, ChevronRight, Ellipsis, Plus, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Ellipsis, Flame, Plus, Utensils, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet.jsx";
 import { DraftDialogSheet } from "./DraftDialogSheet.jsx";
 import { SectionNav } from "./SectionNav.jsx";
@@ -9,17 +9,20 @@ const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString("pl-PL")
 const timeNow = () => new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
 const Header = ({ title, onClose }) => <header className="sheet-header"><h2 id="food-title">{title}</h2><button className="icon-button" type="button" aria-label="Zamknij" onClick={onClose}><X size={20} /></button></header>;
 
-export function NutritionSummary({ rows, goals = {}, title = "Bilans dnia", action }) {
+function NutritionSummary({ rows, goals = {}, onGoals, title }) {
   const totals = foodTotals(rows);
-  return <section className="p2-card nutrition-card"><header><h2>{title}</h2>{action}</header>
-    <div className="nutrition-calories"><strong>{foodFormat(totals.kcal.value)}</strong> {goals.kcal ? `/ ${foodFormat(goals.kcal)} ` : ""}kcal</div>
-    {goals.kcal > 0 && <progress aria-label="Realizacja celu kalorii" value={totals.kcal.value || 0} max={goals.kcal} />}
-    {totals.kcal.missing > 0 && <p>Niepełny bilans kalorii</p>}
-    <div className="nutrition-macros">{foodFields.slice(1).map(([key, title, unit]) => <div key={key}><small>{title}</small>
-      <strong>{foodFormat(totals[key].value)} {unit}</strong>
-      {goals[key] > 0 && <progress aria-label={`Cel: ${title}`} value={totals[key].value || 0} max={goals[key]}/>}
-      {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}
-      {totals[key].missing > 0 && <small>Dane niepełne</small>}</div>)}</div>
+  const target = goals.kcal > 0 ? goals.kcal : null;
+  const amount = totals.kcal.value;
+  const fraction = target && amount != null ? Math.min(1, amount / target) : 0;
+  return <section className="nutrition-card s2-card"><div className="nutrition-overview">
+    <span className="nutrition-ring" style={{"--goal": fraction * 100 + "%"}} aria-hidden="true"><Flame size={25}/></span>
+    <div><h2>{title}</h2><p className="nutrition-calories"><strong>{amount == null ? "—" : foodFormat(amount)}</strong> {target != null && "/ " + foodFormat(target) + " "}kcal</p>
+      {target == null ? <button className="text-button nutrition-goal-action" type="button" onClick={onGoals}>Ustaw cel kalorii</button> : amount != null && !totals.kcal.missing ? <small>{amount <= target ? "Pozostało " : "Ponad cel o "}{foodFormat(Math.abs(target - amount))} kcal</small> : <small>{totals.kcal.missing ? "Niepełny bilans kalorii" : "Brak zapisanych kalorii"}</small>}</div>
+  </div>
+    <div className="nutrition-macros">{foodFields.slice(1).map(([key,title,unit]) => <div key={key}>
+      <small><i/> {title}</small><strong>{foodFormat(totals[key].value)} {unit}</strong>
+      {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}{totals[key].missing > 0 && <small>Dane niepełne</small>}
+    </div>)}</div>
   </section>;
 }
 
@@ -42,7 +45,7 @@ function MealForm({ item, day, template, quick, onSave, onClose }) {
       <div className="sheet-body">
         <label>Nazwa<input name="name" required maxLength={140} value={values.name || ""} onChange={change}/></label>
         {foodFields.slice(0, more ? 4 : 1).map(([id,label,unit]) => <label key={id}>{label} ({unit})
-          <input name={id} type="number" step="any" min="0" value={values[id] ?? ""} onChange={change} /></label>)}
+          <input name={id} type="number" inputMode="decimal" step="any" min="0" value={values[id] ?? ""} onChange={change} /></label>)}
         {!more && <button className="secondary-cta" type="button" onClick={() => setMore(true)}>Dodaj makro i notatkę</button>}
         {!template && <div className="p2-grid"><label>Data<input name="date" type="date" value={values.date} onChange={change} required /></label>
           <label>Godzina<input name="time" type="time" value={values.time} onChange={change} required /></label></div>}
@@ -92,18 +95,18 @@ export function FoodPage({ data, today, onPersist, quickMeal, onQuickClose }) {
       <button type="button" className="icon-button" aria-label="Następny dzień" onClick={() => setDay(shiftDay(day,1))}><ChevronRight size={20}/></button>
     </div>
     <SectionNav label="Widoki żywienia" options={[["daily","Dziennik"],["favourites","Ulubione"]]} value={view} onChange={setView} />
-    <NutritionSummary rows={rows} goals={goals}/>
+    <NutritionSummary title={day === today ? "Dzisiejsze kalorie" : "Kalorie · " + dateLabel(day)} rows={rows} goals={goals} onGoals={() => open("goals")}/>
     {view === "daily" ? <>
-      <button className="primary-cta" type="button" onClick={() => open("meal")}><Plus size={19}/> Dodaj posiłek</button>
       <div className="p2-heading"><h2>Posiłki</h2><button type="button" onClick={() => open("copy")}>Kopiuj wcześniejszy</button></div>
-      <section className="p2-card p2-list">{rows.length ? rows.map(row => <article key={row.id}><div>
+      <section className="p2-list meal-rows">{rows.length ? rows.map(row => <article className="s2-card" key={row.id}><span className="s2-icon"><Utensils size={19}/></span><div>
         <small>{row.time}</small><h3>{row.name}</h3><small>B {foodFormat(row.protein)} · W {foodFormat(row.carbs)} · T {foodFormat(row.fat)} g</small>
         {row.note && <small>{row.note}</small>}</div>
         <strong>{foodFormat(row.kcal)} kcal</strong><button type="button" className="icon-button" aria-label={`Opcje: ${row.name}`} onClick={() => open("options", row)}><Ellipsis size={20}/></button></article>)
-        : <p>Brak posiłków w tym dniu.</p>}</section>
+        : <div className="s2-card s2-empty"><Utensils size={22}/><p>Brak posiłków w tym dniu.</p></div>}</section>
+      <button className="primary-cta" type="button" onClick={() => open("meal")}><Plus size={19}/> Dodaj posiłek</button>
     </> : <>
       <div className="p2-heading"><h2>Ulubione posiłki</h2><button type="button" onClick={() => open("template")}><Plus size={17}/> Wzorzec</button></div>
-      <section className="p2-card p2-list">{favourites.map(row => <article key={row.id}><div><h3>{row.name}</h3><small>{foodFormat(row.kcal)} kcal · porcja bazowa</small></div>
+      <section className="p2-list meal-rows">{favourites.map(row => <article className="s2-card" key={row.id}><span className="s2-icon"><Utensils size={19}/></span><div><h3>{row.name}</h3><small>{foodFormat(row.kcal)} kcal · porcja bazowa</small></div>
         <button type="button" className="icon-button" aria-label={`Opcje wzorca: ${row.name}`} onClick={() => open("template-options", row)}><Ellipsis size={18}/></button>
         <button type="button" className="icon-button" aria-label={`Dodaj porcję: ${row.name}`} onClick={() => open("portion", row)}><Plus size={19}/></button></article>)}
         {!favourites.length && <p>Dodaj wzorzec lub zapisz posiłek jako ulubiony.</p>}</section>
