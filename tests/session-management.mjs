@@ -74,7 +74,7 @@ try {
   await page.getByRole('button',{name:'Wznów rozpoczęty trening'}).click();
   assert.ok(await page.locator('.session-skipped-banner').isVisible());
   assert.deepEqual((await snapshot()).activeSession.exercises[4].sets,entered);
-  await page.getByRole('button',{name:'Cofnij pominięcie',exact:true}).click();
+  await menu('Cofnij pominięcie');
   assert.deepEqual((await snapshot()).activeSession.exercises[4].sets,entered);
   await menu('Zamień ćwiczenie');
   await page.getByLabel('Szukaj ćwiczenia do sesji').fill('Prostowanie ramion na wyciągu');
@@ -106,7 +106,11 @@ try {
   await page.reload();assert.equal((await snapshot()).workouts.length,1);
   // Entirely skipped session has no results to save.
   await page.locator('.primary-cta').first().click();
-  for(let i=0;i<4;i++) { await menu('Pomiń ćwiczenie'); if(i<3)await page.getByRole('button',{name:'Następne ćwiczenie',exact:true}).click(); }
+  const exerciseCount = (await snapshot()).activeSession.exercises.length;
+  for(let i=0;i<exerciseCount;i++) {
+    await menu('Pomiń ćwiczenie');
+    if(i < exerciseCount-1) await page.getByRole('button',{name:'Następne ćwiczenie',exact:true}).click();
+  }
   await page.getByRole('button',{name:'Czas treningu i opcje'}).click();
   await page.getByRole('dialog',{name:'Czas i przerwa'}).getByRole('button',{name:'Zakończ trening',exact:true}).click();
   assert.equal(await page.getByRole('button',{name:'Zapisz trening',exact:true}).count(),0);
