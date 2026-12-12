@@ -10,7 +10,7 @@ export function WorkoutNavigation({ index, count, pending, onPrevious, onNext, o
       const shell=navigation.current.closest(".app-shell");
       shell?.style.setProperty("--workout-height",`${viewport?.height||window.innerHeight}px`);
       shell?.style.setProperty("--workout-top",`${viewport?.offsetTop||0}px`);
-      const editing = Boolean(document.activeElement?.matches(".growing-series-list input"));
+      const editing = Boolean(document.activeElement?.matches('.growing-series-list input:not([inputmode="none"])'));
       shell?.classList.toggle("is-typing",editing);
       shell?.classList.toggle("is-keyboard-open",editing && (viewport?.height || window.innerHeight) < 510);
     };

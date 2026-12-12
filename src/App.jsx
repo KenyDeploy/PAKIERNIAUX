@@ -30,7 +30,7 @@ import { ExerciseFilters, matchesExercise, recentExerciseIds } from "./ExerciseF
 import { WorkoutExerciseList } from "./WorkoutExerciseList.jsx";
 import { useRestSignal } from "./useRestSignal.js";
 import { SettingsPage } from "./SettingsPage";
-import { themeTokens } from "./preferences.js";
+import { themeFor, themeTokens } from "./preferences.js";
 import "./theme.css";
 import { MeasurementsPage } from "./MeasurementsPage";
 import { BodySetupWizard } from "./BodySetupWizard";
@@ -144,6 +144,13 @@ export default function App() {
   const [bodySetupError, setBodySetupError] = useState("");
   const [themePreview, setThemePreview] = useState(null);
   const { data, update, updateData, authUser, authLoading, cloudHydrated, syncStatus, syncConflict, resolveConflict, conflictBackup, retrySync, signOut } = useTrainingData(defaultData);
+  const theme = themeFor(themePreview || data.preferences?.theme).id;
+  const light = theme === "light";
+  const photoSize = data.preferences?.exercisePhotoSize || (light ? "large" : "compact");
+  useLayoutEffect(() => {
+    const color = light || (supabase && !authUser) ? "#f4f7ff" : "#101518";
+    document.querySelector('meta[name="theme-color"]')?.setAttribute("content",color);
+  },[light,authUser]);
   usePhotoRemovalQueue(authUser?.id,cloudHydrated ? data.progressPhotoDeletes : null,updateData);
   useEffect(() => { setBodySetupOpen(false); setBodySetupError(""); }, [authUser?.id]);
   useEffect(() => { setThemePreview(null); }, [tab, authUser?.id]);
@@ -384,7 +391,7 @@ export default function App() {
     else setExerciseError("Nie udało się zapisać zmiany. Spróbuj ponownie.");
   };
   const nav = [
-    { id: "home", label: "Dziś", icon: LayoutDashboard, active: tab === "home" },
+    { id: "home", label: "Dziś", icon: light ? CalendarDays : LayoutDashboard, active: tab === "home" },
     { id: "plans", label: "Trening", icon: Dumbbell, active: trainingTabs.some(([id]) => id === tab) },
     { id: "food", label: "Jedzenie", icon: Utensils, active: tab === "food" },
     { id: "stats", label: "Progres", icon: BarChart3, active: progressTabs.some(([id]) => id === tab) },
@@ -418,10 +425,10 @@ export default function App() {
   const filledSetCount = totals.sets + totals.drafts;
   const changeWater = amount => update("waterByDate", current => ({ ...current, [today]: Math.max(0, Number(((current[today] || 0) + amount).toFixed(1))) }));
   if (supabase && authLoading) return <div className="auth-screen"><div className="auth-card"><span className="brand-mark"><Zap size={20} fill="currentColor" /></span><h1>Ładowanie profilu</h1><p>Sprawdzam Twoje dane treningowe.</p></div></div>;
-  if (supabase && !authUser) return <div className="auth-screen"><form className="auth-card" onSubmit={submitAuth}><span className="brand-mark"><Zap size={20} fill="currentColor" /></span><span className="eyebrow">PAKIERNIA U MATIEGO</span><h1>{authMode === "login" ? "Wróć do swojego progresu" : "Załóż konto"}</h1><p>{authMode === "login" ? "Zaloguj się, aby mieć swoje plany, wyniki i odznaki na każdym urządzeniu." : "Twoje treningi i pomiary będą prywatne i zsynchronizowane."}</p><label>Email<input type="email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} required /></label><label>Hasło<input type="password" minLength={6} value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} required /></label>{authError && <div className="auth-error">{authError}</div>}<button className="primary-cta" type="submit">{authMode === "login" ? "Zaloguj się" : "Utwórz konto"}</button><button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setAuthError(""); }}>{authMode === "login" ? "Nie mam jeszcze konta" : "Mam już konto"}</button></form></div>;
+  if (supabase && !authUser) return <div className="auth-screen"><form className="auth-card" onSubmit={submitAuth}><span className="brand-mark"><Zap size={20} fill="currentColor" /></span><span className="eyebrow">PAKIERNIA U MATIEGO</span><h1>{authMode === "login" ? "Wróć do swojego progresu" : "Załóż konto"}</h1><p>{authMode === "login" ? "Zaloguj się, aby mieć swoje plany, wyniki i odznaki na każdym urządzeniu." : "Twoje treningi i pomiary będą prywatne i zsynchronizowane."}</p><label>Email<input type="email" name="email" autoComplete="email" value={authForm.email} onChange={(event) => setAuthForm({ ...authForm, email: event.target.value })} required /></label><label>Hasło<input type="password" name="password" autoComplete={authMode==="login"?"current-password":"new-password"} minLength={6} value={authForm.password} onChange={(event) => setAuthForm({ ...authForm, password: event.target.value })} required /></label>{authError && <div className="auth-error">{authError}</div>}<button className="primary-cta" type="submit">{authMode === "login" ? "Zaloguj się" : "Utwórz konto"}</button><button className="auth-switch" type="button" onClick={() => { setAuthMode(authMode === "login" ? "signup" : "login"); setAuthError(""); }}>{authMode === "login" ? "Nie mam jeszcze konta" : "Mam już konto"}</button></form></div>;
 
   return (
-    <div style={themeTokens(themePreview || data.preferences?.theme)} className={`app-shell pakiernia2${tab === "workout" ? " is-workout" : tab === "home" ? " is-home" : tab === "exercises" ? " is-catalog" : ""}`}>
+    <div data-theme={theme} data-tab={tab} style={themeTokens(theme)} className={`app-shell pakiernia2${tab === "workout" ? " is-workout" : tab === "home" ? " is-home" : tab === "exercises" ? " is-catalog" : ""}`}>
       <header className="topbar">
         {tab === "workout" && activeSession ? <>
           <IconButton label="Minimalizuj trening" onClick={() => setTab("home")}><ChevronLeft size={22}/></IconButton>
@@ -450,7 +457,7 @@ export default function App() {
         {cloudHydrated && activeSession && tab !== "workout" && tab !== "home" && <button className="secondary-cta" onClick={() => openWorkout()}>Wznów rozpoczęty trening <ArrowRight size={16} /></button>}
         {(!supabase || cloudHydrated) && <>
         {trainingTabs.some(([id]) => id === tab) && <SectionNav label="Widoki treningu" options={trainingTabs} value={tab} onChange={setTab}/>}
-        {progressTabs.some(([id]) => id === tab) && <div className="progress-subnav"><SectionNav label="Widoki progresu" options={progressTabs} value={tab} onChange={setTab}/></div>}
+        {progressTabs.some(([id]) => id === tab) && <div className="progress-subnav">{light && tab==="stats" && !statsExercise && <h1>Progres</h1>}<SectionNav label="Widoki progresu" options={progressTabs} value={tab} onChange={setTab}/></div>}
         {tab === "food" && <FoodPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} quickMeal={quickMeal} onQuickClose={() => setQuickMeal(false)} />}
         {tab === "reports" && <ReportsPage key={selectedReport || "reports"} data={data} today={today} selectedWorkout={selectedReport} />}
         {tab === "regularity" && <><div className="page-heading"><h1>Regularność</h1></div>
@@ -460,7 +467,7 @@ export default function App() {
           <RewardsPanel rewards={regularity} expanded />
           <RegularityDetails data={data} rewards={regularity} water={water} weekWater={weekWater} onWater={changeWater}/></>}
 
-        {tab === "home" && <HomeDashboard plans={availablePlans} selectedPlanId={selectedPlanId} activeSession={activeSession} workouts={workouts} completedDays={completedDays} measurements={measurements}
+        {tab === "home" && <HomeDashboard light={light} nickname={data.preferences?.nickname || authUser?.user_metadata?.first_name} plans={availablePlans} selectedPlanId={selectedPlanId} activeSession={activeSession} workouts={workouts} completedDays={completedDays} measurements={measurements}
           setup={data.bodySetup?.status === "pending" && !activeSession ? <section className="body-setup-invite"><div><h2>Twój punkt startowy</h2></div><button type="button" className="primary-cta" onClick={() => setBodySetupOpen(true)}>Skonfiguruj profil</button><button type="button" className="secondary-cta" onClick={() => { if (!updateData(deferBodySetup)) setBodySetupError("Nie zapisano wyboru. Spróbuj ponownie."); }}>Później</button>{bodySetupError && <p role="alert" className="setup-error">{bodySetupError}</p>}</section> : null}
           today={today} water={water} weeklyGoal={data.preferences?.weeklyGoal}
           exercises={exercises} meals={data.mealEntries.filter(row => row.date === today)} nutritionGoals={data.nutritionGoals} onFood={() => setTab("food")} onMeal={() => {setQuickMeal(true);setTab("food");}}
@@ -532,15 +539,15 @@ export default function App() {
                 <span style={{ width: `${workoutProgress.percent}%` }} />
               </div>
             </div>
-            <div className={"lite-exercise" + (data.preferences?.exercisePhotoSize === "hidden" ? " is-photo-hidden" : data.preferences?.exercisePhotoSize === "large" ? " is-photo-large" : "")}>
-            {data.preferences?.exercisePhotoSize !== "hidden" && <button type="button" className={`p2-photo-button session-photo ${data.preferences?.exercisePhotoSize === "large" ? "session-photo-large" : ""}`} aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/><Maximize2 size={17} className="session-photo-expand"/></button>}
+            <div className={"lite-exercise" + (photoSize === "hidden" ? " is-photo-hidden" : photoSize === "large" ? " is-photo-large" : "")}>
+            {photoSize !== "hidden" && <button type="button" className={`p2-photo-button session-photo ${photoSize === "large" ? "session-photo-large" : ""}`} aria-label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><ExerciseThumb exercise={currentExercise} decorative eager/><Maximize2 size={17} className="session-photo-expand"/></button>}
             <div className="workout-heading session-heading">
               <h1>{currentExercise.name}</h1>
               <p><Dumbbell size={17}/> {currentSetGoal ?? "—"} × {currentExercise.reps}{currentExercise.repsMax ? `–${currentExercise.repsMax}` : ""} · przerwa {currentExercise.rest} s</p>
             <div className="workout-quick-actions session-tools">
-              <button type="button" aria-label="Zamień" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={19}/></button>
-              <button type="button" aria-label="Notatki" onClick={() => setWorkoutPanel("notes")}><StickyNote size={19}/></button>
-              {data.preferences?.exercisePhotoSize === "hidden" && <IconButton label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><Maximize2 size={18}/></IconButton>}
+              <button type="button" aria-label="Zamień" onClick={() => setWorkoutPanel("replace")}><RotateCcw size={19}/>{light && <span>Zamień</span>}</button>
+              <button type="button" aria-label="Notatki" onClick={() => setWorkoutPanel("notes")}><StickyNote size={19}/>{light && <span>Notatka</span>}</button>
+              {photoSize === "hidden" && <IconButton label="Powiększ zdjęcie ćwiczenia" onClick={() => setWorkoutPanel("photo")}><Maximize2 size={18}/></IconButton>}
               <IconButton label="Opcje ćwiczenia" onClick={() => setWorkoutPanel("exercise")}><Ellipsis size={20}/></IconButton>
             </div>
             </div></div>
@@ -556,7 +563,7 @@ export default function App() {
         )}
         {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} onReport={openTrainingReport} summaryTotals={sessionTotals(summary)}
           recordItems={performanceItems} today={today} selectedWorkout={selectedHistory} onSelectionHandled={() => setSelectedHistory(null)} />}
-        {tab === "stats" && <StrengthPage key={authUser?.id || "local"} exercises={exercises} workouts={workouts} favourites={data.exerciseFavourites} selected={statsExercise}
+        {tab === "stats" && <StrengthPage light={light} key={authUser?.id || "local"} exercises={exercises} workouts={workouts} favourites={data.exerciseFavourites} selected={statsExercise}
           histories={performanceHistories} recordItems={performanceItems} onSelect={setStatsExercise} onWorkout={openHistoryWorkout} onPhoto={setStrengthPhoto}/>}
         {tab === "muscles" && <MuscleMap key={authUser?.id || "local"} workouts={workouts} exercises={exercises}
           preferredModel={data.bodyProfile?.model} today={today} onExercise={openStrength} onEditExercise={openExerciseEditor}/>}
@@ -619,7 +626,7 @@ export default function App() {
         onClose={() => setWorkoutPanel(null)} onApply={(selected, values, confirmed) => changeSession(session =>
           workoutPanel === "add" ? addSessionExercise(session, selected, values, workouts) : workoutPanel === "replace" ? replaceSessionExercise(session, activeExerciseIndex, selected, values, confirmed, workouts) : editSessionTargets(session, activeExerciseIndex, values))} />}
       {workoutPanel === "exercise" && currentExercise && <SessionExerciseMenu exercise={currentExercise} session={activeSession}
-        photoSize={data.preferences?.exercisePhotoSize || "compact"} onPhotoSize={setSessionPhotoSize}
+        photoSize={photoSize} onPhotoSize={setSessionPhotoSize}
         onClose={() => setWorkoutPanel(null)} onAddSet={() => { if (addSet()) setWorkoutPanel(null); }} onMode={setWorkoutPanel}
         onSkip={() => setExerciseSkipped(!currentExercise.skipped)} onRemove={confirmed => { const saved = changeSession(session => removeSessionExercise(session, activeExerciseIndex, confirmed)); if (saved) setWorkoutPanel(null); return saved; }}
         onJump={() => setWorkoutPanel("list")} onCollapse={() => { setWorkoutPanel(null); setTab("home"); }}

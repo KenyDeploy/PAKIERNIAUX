@@ -1,4 +1,5 @@
 export const themes = [
+  {id:"light",name:"Jasny błękit",accent:"#1549EE"},
   {id:"lime",name:"Electric Lime",accent:"#C9FF31"},
   {id:"magenta",name:"Neon Magenta",accent:"#F43CB6"},
   {id:"blue",name:"Electric Blue",accent:"#4EA5FF"},
@@ -11,13 +12,13 @@ export const themes = [
   {id:"emerald",name:"Emerald",accent:"#4DDDB0"},
   {id:"focus-lime",name:"Focus Lime",accent:"#CEFA38"}
 ];
-export const themeFor = id => themes.find(theme=>theme.id===(id || "graphite-teal")) || themes[0];
+export const themeFor = id => themes.find(theme=>theme.id===(id || "light")) || themes[1];
 export function saveTheme(data,id) {
   if(!themes.some(theme=>theme.id===id))throw new Error("Nieznany motyw.");
   return {...data,preferences:{...data.preferences,theme:id}};
 }
 export function themeTokens(id) {
-  return {"--accent":themeFor(id).accent,"--on-accent":"#101510",...(id==="mono"?{"--accent-glow":"transparent","--accent-soft":"#171919","--accent-border":"#737978"}:{})};
+  return {"--accent":themeFor(id).accent,"--on-accent":themeFor(id).id==="light" ? "#ffffff" : "#101510",...(id==="mono"?{"--accent-glow":"transparent","--accent-soft":"#171919","--accent-border":"#737978"}:{})};
 }
 export function exportSnapshot(data) {
   return JSON.stringify({application:"Pakiernia u Matiego",formatVersion:2,exportedAt:new Date().toISOString(),data},null,2);

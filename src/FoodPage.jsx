@@ -22,7 +22,7 @@ function NutritionSummary({ rows, goals = {}, onGoals, title }) {
     {target != null && <progress aria-label="Realizacja celu kalorii" value={amount ?? 0} max={target}/>}
     <div className="nutrition-macros">{foodFields.slice(1).map(([key,title,unit]) => <div key={key}>
       <small><i/> {title}</small><strong>{foodFormat(totals[key].value)} {unit}</strong>
-      {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}{totals[key].missing > 0 && <small>Dane niepełne</small>}
+      {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}{goals[key] > 0 && <progress aria-label={title} value={totals[key].value ?? 0} max={goals[key]}/>}{totals[key].missing > 0 && <small>Dane niepełne</small>}
     </div>)}</div>
   </section>;
 }
