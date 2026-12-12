@@ -4,6 +4,7 @@ import { SectionNav } from "./SectionNav.jsx";
 import { themes, themeFor, saveTheme, exportSnapshot } from "./preferences.js";
 import { readBackup, restoreBackup } from "./backup.js";
 import { downloadText } from "./reports.js";
+import { version } from "../package.json";
 import "./Settings.css";
 
 export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,conflictBackup,onSync,onSignOut,onPersist,onPreview,onBack,onProfile}) {
@@ -69,6 +70,6 @@ export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,
           } catch (cause) { setError(cause.message); }
         }}>Przywróć kopię</button></div>}
     </section>
-    <section className="settings-section"><h2><Info size={19}/>O aplikacji</h2><p>Pakiernia u Matiego · 2.0</p><p>Wyniki pochodzą z zapisów użytkownika. Pomiary mają statyczne ilustracje fitness przód/tył; kształt sylwetki nie zmienia się wraz z pomiarami. Wariant neutralny pokazuje wartości bez postaci.</p></section>
+    <section className="settings-section"><h2><Info size={19}/>O aplikacji</h2><p>Pakiernia u Matiego · {version}</p><p>Wyniki pochodzą z zapisów użytkownika. Pomiary mają statyczne ilustracje fitness przód/tył; kształt sylwetki nie zmienia się wraz z pomiarami. Wariant neutralny pokazuje wartości bez postaci.</p></section>
   </div>;
 }

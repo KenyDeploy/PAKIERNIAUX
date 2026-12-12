@@ -1,7 +1,6 @@
 begin;
 
 alter table public.user_data add column if not exists revision bigint not null default 0;
-revoke all on public.user_data from public, anon, authenticated;
 grant select on public.user_data to authenticated;
 
 create or replace function public.pakiernia_save(expected_revision bigint, changed jsonb, removed text[])

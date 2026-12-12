@@ -32,7 +32,12 @@ try {
   `);
   await run("schema.sql");
   await db.exec(`insert into public.user_data (user_id,data) values ('${accountA}','{"workouts":[{"id":"legacy"}]}');`);
+  await db.exec("grant select,insert,update on public.user_data to authenticated");
   await run("migrations/20261210193000_revisioned_sync.sql");
+  await signIn(accountA);
+  assert.equal((await db.exec("update public.user_data set data=data"))[0].affectedRows, 1);
+  await db.exec("reset role");
+  await run("release/stop_legacy_writes.sql");
   await signIn(accountA);
   assert.equal((await db.query("select data from public.user_data")).rows[0].data.workouts[0].id, "legacy");
   assert.deepEqual(await save(0, { workouts: [], workoutTrash: [{ id: "legacy" }] }), { ok: true, revision: 1 });

@@ -21,13 +21,13 @@ W `.env.local` ustaw `VITE_SUPABASE_URL` i `VITE_SUPABASE_PUBLISHABLE_KEY`. Nie 
 
 ## Zapis danych
 
-Obecny klient używa Supabase Auth oraz tabeli `user_data` z RLS według `user_id`. Snapshot obejmuje plany, ćwiczenia, sesje z seriami, rozpoczętą sesję, datowane pomiary, dni treningowe i nawodnienie. Cache jest odrębny dla każdego konta. Nie zapisujemy do chmury, dopóki odczyt konta nie zakończy się powodzeniem. Błąd synchronizacji zachowuje lokalną kopię i umożliwia ponowienie.
+Pakiernia 2.0.0 używa Supabase Auth, tabeli `user_data` z RLS według `user_id` oraz funkcji `pakiernia_save` zapisującej zmiany z kontrolą rewizji. Snapshot obejmuje m.in. plany, ćwiczenia, treningi, rozpoczętą sesję, pomiary, żywienie i metadane prywatnych zdjęć. Cache jest odrębny dla każdego konta. Synchronizacja rozpoczyna się po odczycie bazy. Błędy pozostawiają lokalny szkic, a równoległe zmiany tego samego rekordu wymagają świadomego rozstrzygnięcia.
 
-Na istniejącej instalacji nie uruchamiaj ponownie `supabase/schema.sql` jako aktualizacji: nie jest migracją tej poprawki i część istniejących polityk nie jest idempotentna. Ta zmiana nie wymaga migracji SQL.
+Na istniejącej instalacji użyj migracji wymienionych w [instrukcji wydania i cofnięcia](docs/PAKIERNIA_2_RELEASE.md). `supabase/schema.sql` jest schematem instalacyjnym.
 
 ## PWA i testy
 
-Build generuje manifest i service worker z cache powłoki. Nowy worker czeka na zamknięcie poprzednich okien, żeby nie wymieniać aplikacji w trakcie treningu. Wczytanie danych konta wymaga połączenia; pełny tryb offline i konflikty równoczesnych zmian na kilku urządzeniach są poza zakresem tej wersji.
+Build generuje service worker z wersjonowanym cache powłoki. Nowy worker czeka na zamknięcie poprzednich okien, żeby nie wymieniać aplikacji w trakcie treningu. Po pierwszej udanej synchronizacji urządzenie może otworzyć kopię danych konta offline. Zmiany oczekują na połączenie, a prywatne zdjęcia z chmury wymagają dostępu do sieci.
 
 `npm test` uruchamia testy obliczeń i interfejsu w Happy DOM, wraz z testem atrap synchronizacji. `tests/browser.mjs` jest osobnym scenariuszem dla Playwright (zainstaluj Playwright i Chromium i uruchom przy działającym serwerze). Opcjonalnie ustaw `PLAYWRIGHT_MODULE` na ścieżkę modułu oraz `APP_URL` na adres lokalnego trybu testowego bez Supabase. Test wymaga pustego profilu przeglądarki i nie powinien być uruchamiany na prawdziwym koncie użytkownika.
 
@@ -41,6 +41,6 @@ CHROMIUM_PATH=/usr/bin/chromium node tests/browser.mjs
 
 Wymaga modułu `playwright` (lub `PLAYWRIGHT_MODULE` wskazującego jego plik wejściowy) i działającego serwera lokalnego bez konfiguracji Supabase. Scenariusz korzysta z osobnego, pustego kontekstu przeglądarki. Obejmuje własny plan, cele serii, zapis i wznowienie treningu oraz przerw, historię, wykres, pomiary, 36 kombinacji zakładek i szerokości oraz 4 szerokości modalu planu. To symulacja telefonu w Chromium, nie test Safari ani fizycznego iPhone’a.
 
-Po `npm run build` uruchom `npm run preview`; dla tego adresu można dodatkowo wykonać `node tests/pwa.mjs` z tymi samymi zmiennymi `APP_URL`, `CHROMIUM_PATH` i `PLAYWRIGHT_MODULE`. Ten test sprawdza instalację service workera, cache zdjęć, odświeżenie offline, wznowienie i zapis lokalnego treningu. Dotyczy trybu urządzenia bez Supabase; pełny offline kont wymaga dalszego rozwoju.
+Po `npm run build` uruchom `npm run preview`. Scenariusz `node tests/pwa.mjs` sprawdza instalację service workera, cache ilustracji i wznowienie lokalnego treningu offline. `node tests/pwa-update.mjs <poprzedni-build> <nowy-build>` sprawdza przejście między wydaniami; ustaw `BROWSER_ENGINE=webkit`, aby użyć WebKit.
 
 `node tests/mobile-forms.mjs` z tymi samymi zmiennymi sprawdza krótkie widoki, stale widoczne działania zakończenia, formularze zdjęć, edycję i obsługę błędu zapisu. Plan kolejnych małych etapów: [ROADMAP.md](ROADMAP.md).

@@ -1,17 +1,27 @@
-# Pakiernia 2.0 · publikacja i cofnięcie
+# Pakiernia 2.0.0 Graphite Teal Lite
 
-Gałąź codex/pakiernia-2-lite bazuje na b66812fba7e937a9c6ae4f4812c12910defce6d1. Podgląd Vercel działa w lokalnym trybie urządzenia. Funkcje zapisują rzeczywiste wpisy z formularzy w danej przeglądarce. Publikacja pod adresem produkcyjnym wymaga osobnej akceptacji po próbie na fizycznym iPhonie.
+Produkcja działa pod adresem [pakierniaux.vercel.app](https://pakierniaux.vercel.app/) w istniejącym projekcie Vercel `keny-dev/pakierniaux`. Projekt Supabase Pakiernia ma identyfikator `tilajhubcuvibkwqxfpy`. Build produkcyjny wymaga adresu tego projektu i publicznego klucza klienta. Preview pozostaje izolowany w trybie urządzenia.
 
-## Przed publikacją
+## Punkt powrotu
 
-1. Zapisz identyfikator bieżącego wdrożenia i dokładny SHA na GitHub. Sprawdź podgląd w Safari i po dodaniu do ekranu początkowego. Uzyskaj zgodę obejmującą migrację, scalenie i wdrożenie.
-2. Przed oknem migracji pozwól użytkownikom zsynchronizować urządzenia. Uzgodnij szyfrowane miejsce docelowe kopii. W projekcie Pakiernia wykonaj eksport danych, Auth, schematu, grantów, polityk, funkcji i metadanych Storage. Osobno skopiuj binaria bucketów z manifestem i hashami. [Kopie Supabase](https://supabase.com/docs/guides/platform/backups) · [Pobieranie obiektów Storage](https://supabase.com/docs/guides/storage/management/download-objects)
-3. Odtwórz kopię w izolacji. Porównaj liczby i klucze rekordów, właścicieli, odwołania do plików i hash próbek. Przećwicz trzy migracje w kolejności revisioned_sync, progress_photo_storage, guard_legacy_relationships. Skrypt products_access pozostaje osobnym krokiem. Przed wybraniem private lub public_read ustal legalnych odbiorców tabeli i uzgodnij dostęp ewentualnych integracji zapisujących.
-4. W uzgodnionym oknie przełącz schemat i klienta. Pierwsza migracja odbiera staremu klientowi możliwość bezwarunkowego zapisu snapshotu. Nowy klient pozwala zachować lokalną wersję lub wersję z chmury w przypadku konfliktu z dawnym urządzeniem. Sprawdź na kontach testowych zapis, dwa równoczesne urządzenia, odłączenie sieci i ponowne połączenie oraz prywatność zdjęć.
-5. Scal zatwierdzoną gałąź do main i potwierdź dokładny SHA na domenie pakierniaux.vercel.app. Porównaj liczbę rekordów, powiązania i mapowania zdjęć. Weryfikuj błędy synchronizacji i wykorzystanie Storage po przełączeniu.
+| Obszar | Referencja |
+|---|---|
+| Wcześniejszy commit produkcyjny | [`b66812fba7e937a9c6ae4f4812c12910defce6d1`](https://github.com/KenyDeploy/PAKIERNIAUX/commit/b66812fba7e937a9c6ae4f4812c12910defce6d1) |
+| Wcześniejsze wdrożenie | [`dpl_6DoozztC9nyQnPVvtp6riwUQTcGH`](https://vercel.com/keny-dev/pakierniaux/dpl_6DoozztC9nyQnPVvtp6riwUQTcGH) |
+| Kopia repozytorium | `PAKIERNIAUX-main-b66812f.bundle`, pełna historia sprawdzona przez `git bundle verify` |
+| Tag poprzedniego wydania | `pre-v2.0.0-production` |
 
-## Cofnięcie
+## Publikacja
 
-Cofnięcie Vercel pozostawia schemat w bieżącym stanie. Poprzedni klient zachowa ścieżkę odczytu, lecz próba zapisu starego snapshotu będzie odrzucona po zmianie grantów. Preferowana jest wersja naprawcza klienta zgodna z chronionym zapisem.
+1. Porównaj `main` z wdrożeniem pod stałą domeną. Potwierdź dostępność punktu powrotu i kopii. Sprawdź produkcyjne zmienne Vercel bez umieszczania kluczy w raporcie ani w logach.
+2. Przetestuj aktualizację na kopii lub syntetycznych danych w izolacji. Wykonaj migracje `revisioned_sync`, `progress_photo_storage` i `guard_legacy_relationships` z `supabase/migrations/`, w tej kolejności. Ich pierwsze wdrożenie zachowuje istniejące rekordy i dodaje rewizję 0. Porównaj sumy kontrolne snapshotów i liczniki kont oraz pozostałych tabel. Dostęp do historycznej tabeli `products` ma oddzielną instrukcję w `supabase/release/products_access.sql`.
+3. Przed przełączeniem domeny sprawdź logowanie hasłem na osobnym koncie testowym i synchronizację w dwóch niezależnych kontekstach. Sprawdź ponowny odczyt zapisu, ponowienie po przerwaniu połączenia, izolację kont i prywatne zdjęcia.
+4. Zapisz SHA przetestowanego wydania i scal `codex/pakiernia-2-lite` z `main`. Jeśli automatyczne przypisywanie domeny jest włączone, wstrzymaj je na czas testu etapowego wdrożenia. Po uzyskaniu stanu `READY` i potwierdzeniu konfiguracji produkcyjnej zastosuj `supabase/release/stop_legacy_writes.sql`, a następnie przełącz domenę. Ten skrypt odcina bezwarunkowe zapisy starych klientów, aby otwarte stare okna nie nadpisały nowszych danych.
+5. Na domenie produkcyjnej potwierdź SHA z `main`, zaloguj konto testowe i ponów odczyt oraz zapis. Sprawdź brak trybu lokalnego, nagłówki `sw.js` i manifestu, status migracji i dzienniki. Oznacz wydanie tagiem `v2.0.0`.
 
-Przed cofnięciem bazy zatrzymaj mutacje i zabezpiecz dane oraz zdjęcia powstałe od momentu backupu. Przywróć kopię w izolacji i porównaj ją z późniejszymi wpisami, w tym z lokalnym cache po konflikcie. Przywrócenie produkcyjnej bazy lub cofnięcie grantów wymaga potwierdzenia właściciela.
+## Cofnięcie wydania
+
+1. W istniejącym projekcie Vercel użyj **Instant Rollback** dla wdrożenia `dpl_6DoozztC9nyQnPVvtp6riwUQTcGH`. Zweryfikuj, że domena znów wskazuje commit `b66812f`. [Instrukcja Vercel](https://vercel.com/docs/instant-rollback)
+2. Zachowaj schemat i dane Supabase. Po migracji rewizji poprzedni klient nadal może zalogować się i odczytać konto, lecz jego zapis do `user_data` odkłada się w lokalnym cache. To chroni nowsze wyniki przed nadpisaniem. Pełny zapis można przywrócić przez opublikowanie klienta zgodnego z `pakiernia_save`. Przed ewentualną zmianą grantów trzeba uzgodnić tryb synchronizacji i zabezpieczyć późniejsze dane z chmury oraz urządzeń.
+3. W razie problemu z aktualizacją PWA dokończ zapis treningu, zamknij wszystkie karty Pakierni i okno PWA, po czym otwórz aplikację online ze stałego adresu. W razie dalszego konfliktu synchronizacji zachowaj lokalną kopię z **Ustawień**. Czyszczenie danych Safari może usunąć lokalne zapisy oczekujące na synchronizację.
+4. Przed dalszą publikacją sprawdź stan automatycznego przypisywania domeny. Instant Rollback może przełączyć kolejne wdrożenia na publikację ręczną.
