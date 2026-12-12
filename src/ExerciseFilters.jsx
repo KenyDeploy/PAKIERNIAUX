@@ -1,13 +1,15 @@
 import { Search, SlidersHorizontal } from "lucide-react";
 import { SectionNav } from "./SectionNav.jsx";
 
+const fold = value => value.toLocaleLowerCase("pl").normalize("NFD").replace(/\p{M}/gu,"").replaceAll("ł","l");
 export function matchesExercise(exercise, { query = "", category, equipment, scope }, favourites = {}, recent = new Set()) {
-  const search = query.trim().toLocaleLowerCase("pl");
+  const terms = fold(query.trim()).split(/\s+/);
+  const text = fold([exercise.name, exercise.category, exercise.equipment].join(" "));
   return (!category || category === "Wszystkie" || category === exercise.category)
     && (!equipment || equipment === "Wszystkie" || equipment === exercise.equipment)
     && (scope !== "favourites" || Boolean(favourites[exercise.id]))
     && (scope !== "recent" || recent.has(String(exercise.id)))
-    && [exercise.name, exercise.category, exercise.equipment].join(" ").toLocaleLowerCase("pl").includes(search);
+    && terms.every(term => text.includes(term));
 }
 
 export function recentExerciseIds(workouts) {

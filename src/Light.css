@@ -1,0 +1,222 @@
+/* Pakiernia 3.0 • Light, with account-specific dark palettes retained. */
+body:has(.app-shell[data-theme=light],.auth-screen) {background:#f4f7ff}
+.app-shell.pakiernia2[data-theme=light],.auth-screen {
+  --bg:#f4f7ff; --surface:#fff; --surface2:#edf2fc; --line:#dce4f2;
+  --text:#0b1120; --muted:#526079; --accent:#1549ee; --on-accent:#fff;
+  --accent-soft:#e2ebff; --accent-border:#adc3ff; --accent-glow:transparent;
+  --record-gold:#946008; --success:#067550; --warning:#934700; --danger:#b82736;
+  --card-fill:var(--surface); --action-fill:var(--accent); --radius:19px;
+  --lift:0 4px 16px #2c50910a,0 1px 3px #26417008;
+  background:var(--bg);color:var(--text);color-scheme:light;
+  font-family:-apple-system,BlinkMacSystemFont,system-ui,sans-serif;
+  -webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;
+}
+.auth-screen .auth-card {background:white;box-shadow:0 12px 50px #234d9c14;border:1px solid var(--line);gap:17px}
+.auth-screen .auth-card :is(h1,label,input) {color:var(--text)}
+.auth-screen .auth-card :is(.eyebrow,.auth-switch) {color:var(--accent);font-weight:750}
+.auth-screen .auth-card .brand-mark,.auth-screen .auth-card .primary-cta {background:var(--accent);color:white}
+.auth-screen .auth-card input {background:var(--bg);border-color:var(--line);font-size:16px}
+.auth-screen .auth-error {background:#fff0f2;color:#ac2138;border-color:#ffd0d5}
+.app-shell[data-theme=light] :is(button,input,select,textarea,.dialog-sheet) {color-scheme:light}
+.app-shell[data-theme=light] :is(input,textarea)::placeholder {color:#626f85;opacity:1}
+.app-shell[data-theme=light] .dialog-sheet {background:var(--surface)}
+.app-shell[data-theme=light] .sheet-backdrop {background:#14244561}
+.app-shell[data-theme=light] :is(.sheet-header,.sheet-footer,.dialog-sheet .sheet-footer) {background:white;border-color:var(--line)}
+.app-shell[data-theme=light] :is(.icon-button,.secondary-cta,.workout-menu-action,.sheet-header button) {background:var(--surface2);color:var(--text);border-color:var(--line)}
+.app-shell[data-theme=light] :is(.dialog-sheet,.sheet-body,.sheet-footer,.content) :is(.danger-action,.session-remove-action,.form-error,.danger-button) {color:var(--danger);background:#fff1f3;border-color:#f5c5ce}
+.app-shell[data-theme=light] :is(.primary-cta,.set-confirm,.dashboard-start) {font-size:17px;font-weight:750;letter-spacing:-.02em;color:white;background:var(--accent);border:0;border-radius:14px;min-height:51px;box-shadow:0 3px 7px #1248ee1c}
+.app-shell[data-theme=light] :is(.topbar,.bottom-nav) {background:var(--bg)}
+.app-shell[data-theme=light] .brand {gap:5px}
+.app-shell[data-theme=light] .brand b {font-weight:900;font-size:21px;letter-spacing:-.045em}
+.app-shell[data-theme=light] .brand small {display:none}
+.app-shell[data-theme=light] .brand-mark svg {width:27px;height:29px}
+.app-shell[data-theme=light] .p2-sync {font-size:12px}
+.app-shell[data-theme=light] .status-dot {background:var(--success)}
+.app-shell[data-theme=light] .top-actions .icon-button svg {width:22px;height:22px}
+.app-shell.pakiernia2[data-theme=light] .bottom-nav {
+  background:#fffffffa;box-shadow:0 -4px 26px #42649612;
+  border:1px solid var(--line);border-radius:23px 23px 0 0;
+  padding:6px 6px calc(7px + env(safe-area-inset-bottom));gap:1px;
+}
+.app-shell[data-theme=light] .bottom-nav button {font-size:clamp(10px,2.95vw,12px);font-weight:560;letter-spacing:-.02em;gap:4px;padding-inline:0}
+.app-shell[data-theme=light] .bottom-nav button svg {width:22px;height:22px}
+.app-shell[data-theme=light] .bottom-nav button.active {background:var(--accent-soft);font-weight:750}
+.app-shell[data-theme=light]:not(.is-workout) {padding-bottom:0}
+.app-shell[data-theme=light]:not(.is-workout) .content {padding-bottom:calc(94px + env(safe-area-inset-bottom))}
+.app-shell[data-theme=light] :is(.content h1,.settings-heading h1,.progress-subnav h1) {font-size:clamp(25px,7vw,32px);letter-spacing:-.045em;font-weight:800;line-height:1.13}
+.app-shell[data-theme=light] h2 {letter-spacing:-.025em}
+.app-shell[data-theme=light] :is(.s2-card,.p2-card,.plan-card,.card,.settings-section,.lite-next,.lite-week,.lite-nutrition,.lite-health,.lite-history-link,.lite-stats,.history-row),.app-shell[data-theme=light] .body-overview button {
+  border-radius:var(--radius);background:var(--surface);border:1px solid #e3eaf7;box-shadow:var(--lift);padding:14px;
+}
+.app-shell[data-theme=light] .p2-segments {background:#e5ebf7;padding:4px;gap:3px;border:0;border-radius:15px}
+.app-shell[data-theme=light] .p2-segments button {border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:620;min-height:44px;letter-spacing:-.02em}
+.app-shell[data-theme=light] .p2-segments button[aria-pressed=true] {background:white;color:var(--accent);box-shadow:0 2px 6px #203c711a;border-radius:11px}
+.app-shell[data-theme=light] .progress-subnav .p2-segments {grid-template-columns:.6fr 1.05fr 1.42fr 1fr 1fr;gap:1px}
+.app-shell[data-theme=light] .progress-subnav .p2-segments button {font-size:clamp(11px,3.04vw,14px);padding-inline:1px}
+.app-shell[data-theme=light] .progress-subnav h1 {margin:0 0 15px}
+.app-shell[data-theme=light] .exercise-filters .search-box {background:white;border-color:var(--line);min-height:48px}
+.app-shell[data-theme=light] .exercise-filters .search-box input {color:var(--text);font-size:16px}
+.app-shell[data-theme=light] :is(.shared-exercise-catalog,.meal-rows,.strength-results) {padding:0 12px;border-radius:17px;background:white;box-shadow:var(--lift)}
+.app-shell[data-theme=light] .shared-exercise-catalog {gap:3px}
+.app-shell[data-theme=light] .exercise-group-heading {margin-top:8px}
+.app-shell[data-theme=light] .exercise-group-heading h2 {font-size:17px}
+.app-shell[data-theme=light] .shared-exercise-catalog .exercise-row {background:none;box-shadow:none;padding-block:10px}
+.app-shell[data-theme=light] :is(.shared-catalog-entry,.meal-rows article,.strength-row):last-child {border-bottom:none}
+.app-shell[data-theme=light] .plan-start-lite {background:var(--accent);color:white;padding-inline:18px;border:0}
+.app-shell[data-theme=light] .plan-preview-trigger {margin-block:8px}
+.app-shell[data-theme=light] .plan-top .icon-button {background:var(--bg)}
+.app-shell[data-theme=light] .plan-top h2 {font-weight:780;font-size:21px}
+.app-shell[data-theme=light] :is(.p2-heading button,.catalog-filter-popover>summary,.p2-date button,.lite-nutrition header .icon-button) {color:var(--accent);background:var(--accent-soft);border:none;border-radius:13px}
+.app-shell[data-theme=light] .lite-intro h1 {font-size:clamp(29px,8.5vw,36px);line-height:1.12;overflow-wrap:anywhere}
+.app-shell[data-theme=light] .lite-intro p {font-size:15px}
+.app-shell[data-theme=light] .lite-home {gap:14px}
+.app-shell[data-theme=light] .lite-next {background:linear-gradient(115deg,#eef5ff,#cce1fc);position:relative;overflow:hidden;padding:14px;isolation:isolate;gap:9px}
+.app-shell[data-theme=light] .lite-next:before {content:"";position:absolute;inset:-9% -3% 15% auto;width:56%;background:url(/dumbbells.webp) center/contain no-repeat;z-index:-1;mix-blend-mode:multiply;mask-image:linear-gradient(90deg,transparent,#000 20%,#000 92%,transparent),linear-gradient(0deg,transparent,#000 16%,#000 79%,transparent);mask-composite:intersect}
+.app-shell[data-theme=light] .lite-next-plan {min-height:clamp(105px,14svh,148px);grid-template-columns:57%;padding:0}
+.app-shell[data-theme=light] .lite-next-plan i {display:none}
+.app-shell[data-theme=light] .lite-next-plan small {font-size:12px;color:#374f77}
+.app-shell[data-theme=light] .lite-next-plan b {font-weight:820;letter-spacing:-.045em;font-size:clamp(22px,6.7vw,32px);line-height:1.1;margin:7px 0}
+.app-shell[data-theme=light] .lite-next-plan span span {color:#2d3f60;font-size:14px}
+.app-shell[data-theme=light] .lite-next .dashboard-start {font-size:clamp(16px,4.6vw,19px);justify-content:center;gap:9px;min-height:52px}
+.app-shell[data-theme=light] .lite-next .dashboard-start svg {position:static}
+.app-shell[data-theme=light] .lite-week {padding:2px 9px 10px}
+.app-shell[data-theme=light] .lite-week .lite-section-link {padding-inline:6px;font-size:16px}
+.app-shell[data-theme=light] .lite-days {gap:2px;margin:0}
+.app-shell[data-theme=light] .lite-days>div {border-radius:13px;padding:7px 0;gap:5px;position:relative}
+.app-shell[data-theme=light] .lite-days b {background:none;color:var(--text);height:24px;width:auto;font-size:16px;font-weight:650;outline:0}
+.app-shell[data-theme=light] .lite-days small {font-weight:600;font-size:13px}
+.app-shell[data-theme=light] .lite-days [data-attended=true] {background:#dcf7ed;color:var(--success)}
+.app-shell[data-theme=light] .lite-days [data-attended=true] b {color:inherit}
+.app-shell[data-theme=light] .lite-days [data-planned=true][data-attended=false]:after {content:"";width:5px;height:5px;background:var(--accent);border-radius:100%;position:absolute;bottom:3px}
+.app-shell[data-theme=light] .lite-days [data-today=true] {background:var(--accent);color:white}
+.app-shell[data-theme=light] .lite-days [data-today=true] b {color:white}
+.app-shell[data-theme=light] .lite-nutrition {padding:10px 15px 16px}
+.app-shell[data-theme=light] .lite-nutrition .lite-section-link {font-size:22px;letter-spacing:-.04em;font-weight:800}
+.energy-summary {width:100%;display:flex;align-items:center;text-align:left;background:none;border:0;gap:clamp(14px,5vw,27px);padding:7px 0 0}
+.energy-rings {display:grid;place-items:center;position:relative;flex:0 0 44%;aspect-ratio:1;border-radius:50%;background:conic-gradient(var(--accent) var(--calories),var(--surface2) 0)}
+.energy-rings:before,.energy-rings:after {content:"";position:absolute;inset:7%;border-radius:50%;background:conic-gradient(#4ed9a2 var(--protein),#e2f5ef 0);box-shadow:0 0 0 4px white}
+.energy-rings:after {inset:12%;background:white;box-shadow:none}
+.energy-rings span {text-align:center;z-index:1;display:grid;gap:2px}
+.energy-rings b {font-size:clamp(21px,6.2vw,29px);letter-spacing:-.05em}
+.energy-rings small,.protein-summary small {font-size:clamp(11px,3vw,13px);color:var(--muted)}
+.protein-summary {display:grid;gap:5px;flex:1;font-size:16px;font-weight:650;overflow-wrap:anywhere}
+.protein-summary span {font-weight:500;font-size:15px}
+.protein-summary b {font-size:24px;letter-spacing:-.03em}
+.app-shell[data-theme=light] .protein-summary progress {margin-block:2px 5px}
+.app-shell .protein-summary progress::-webkit-progress-value,.app-shell .nutrition-macros>div:first-child progress::-webkit-progress-value {background:#41d5a0}
+.app-shell .nutrition-macros>div:nth-child(2) progress::-webkit-progress-value {background:#9573df}
+.app-shell .nutrition-macros>div:last-child progress::-webkit-progress-value {background:#ed9944}
+.app-shell[data-theme=light] .nutrition-macros>div:first-child i {background:#41d5a0}
+.app-shell[data-theme=light] .nutrition-macros {margin-top:6px}
+.app-shell[data-theme=light] .meal-rows article {border-color:var(--line);padding-block:11px}
+.app-shell[data-theme=light] .report-summary h2 {font-size:19px}
+.app-shell[data-theme=light] .report-summaries article {padding-block:14px}
+.app-shell[data-theme=light] .report-summaries h3 {font-size:17px;margin-bottom:4px}
+.app-shell[data-theme=light] .report-summaries p {font-size:14px;line-height:1.5}
+.app-shell[data-theme=light] .strength-page {gap:12px}
+.app-shell[data-theme=light] .strength-results h2 {font-size:20px;margin-top:14px}
+.app-shell[data-theme=light] .strength-row {padding:10px 0;border-radius:0;box-shadow:none;border:0;border-bottom:1px solid var(--line);font-size:15px}
+.app-shell[data-theme=light] .strength-row strong {color:var(--text)}
+.app-shell[data-theme=light] .strength-row small {margin-block:1px}
+.recent-trend>button {display:flex;justify-content:space-between;align-items:center;text-align:left;border:0;background:none;font-size:18px;font-weight:750;letter-spacing:-.03em;width:100%;min-height:44px}
+.recent-trend>button svg {flex:none}
+.trend-metric {display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.trend-metric strong {font-size:clamp(26px,8vw,36px);letter-spacing:-.055em;line-height:1}
+.trend-metric span {background:var(--surface2);padding:5px 8px;font-size:14px;border-radius:9px;font-weight:700}
+.trend-metric span[data-positive=true] {color:var(--success);background:#daf8ed}
+.trend-metric select {margin-left:auto;background:var(--surface2);color:var(--text);border:0;border-radius:10px;min-height:44px;padding-inline:8px;font-size:16px}
+.recent-trend .chart-value {font-size:13px;margin:8px 0 0}
+.recent-trend .chart-table {display:none}
+.recent-trend .chart-dates {margin-top:-10px}
+.app-shell[data-theme=light] .strength-detail .chart-panel,.app-shell[data-theme=light] .trend-chart {background:transparent;color:var(--muted);border:0;box-shadow:none;padding:0}
+.app-shell[data-theme=light] .smooth-chart {color:#44567c}
+.app-shell[data-theme=light] .smooth-chart circle[r="3.5"] {stroke:var(--accent);stroke-width:2;fill:white}
+.app-shell[data-theme=light] .settings-section h2 {font-size:19px}
+.nickname-field {display:grid;gap:6px;font-size:14px;color:var(--muted)}
+.nickname-field input {padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:11px;color:var(--text);background:var(--bg)}
+/* Active session */
+.app-shell.is-workout[data-theme=light] .topbar {padding-block:env(safe-area-inset-top) 2px}
+.app-shell.is-workout[data-theme=light] .session-plan-title strong {font-size:18px;letter-spacing:-.03em}
+.app-shell.is-workout[data-theme=light] .workout-clock {background:var(--accent-soft);border-radius:14px;padding-inline:10px;font-weight:720}
+.app-shell.is-workout[data-theme=light] .workout-screen {gap:8px}
+.app-shell.is-workout[data-theme=light] .lite-exercise {padding:2px 0;gap:6px}
+.app-shell.is-workout[data-theme=light] .lite-exercise.is-photo-large .session-heading {display:contents}
+.app-shell.is-workout[data-theme=light] .lite-exercise.is-photo-large h1 {grid-row:1;font-size:clamp(20px,5.9vw,27px);letter-spacing:-.04em;margin:0}
+.app-shell.is-workout[data-theme=light] .lite-exercise.is-photo-large p {grid-row:2;margin:0 0 2px}
+.app-shell.is-workout[data-theme=light] .lite-exercise .session-photo {background:var(--surface2);overflow:hidden;padding:0;border:0;border-radius:16px}
+.app-shell.is-workout[data-theme=light] .lite-exercise.is-photo-large .session-photo {height:clamp(132px,22svh,228px);display:flex;align-items:center;justify-content:center}
+.app-shell.is-workout[data-theme=light] .session-photo-large .p2-exercise-thumb {width:100%;flex:none;margin:0}
+.app-shell.is-workout[data-theme=light] .session-photo-large .p2-exercise-custom {height:100%}
+.app-shell.is-workout[data-theme=light] .session-photo-large .p2-exercise-custom img {object-fit:contain}
+.app-shell.is-workout[data-theme=light] .session-tools {display:flex;flex-wrap:wrap;justify-content:space-between}
+.app-shell.is-workout[data-theme=light] .lite-exercise:is(.is-photo-large,.is-photo-hidden) .session-tools button:nth-child(-n+2) {flex:1;display:flex;gap:8px;align-items:center;justify-content:center;font-size:15px;color:var(--accent);font-weight:620;min-height:44px}
+.lite-exercise:not(.is-photo-large,.is-photo-hidden) .session-tools button span {display:none}
+.app-shell.is-workout[data-theme=light] .previous-workout {background:#e8eef9;border:0;border-radius:14px;padding:2px 9px 3px 12px}
+.app-shell[data-theme=light] .previous-workout-heading>div {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.app-shell[data-theme=light] .previous-workout-heading h2 {margin:0;font-size:14px}
+.app-shell[data-theme=light] .previous-workout-heading p {font-size:12px}
+.app-shell[data-theme=light] .previous-workout-match {font-weight:650;font-size:14px;color:var(--text);margin-bottom:6px}
+.app-shell[data-theme=light] .previous-workout-sets summary {min-height:44px}
+.app-shell[data-theme=light] .saved-series li[data-matching] :is(span,strong) {color:var(--accent)}
+.app-shell.is-workout[data-theme=light] .growing-series-list .set-row.active {background:white;padding:6px 10px 11px;gap:6px;box-shadow:var(--lift);border-radius:18px;margin-bottom:4px}
+.app-shell.is-workout[data-theme=light] .growing-series-list .set-fields {gap:12px}
+.app-shell.is-workout[data-theme=light] .growing-series-list .set-fields label {font-size:14px;font-weight:560}
+.app-shell.is-workout[data-theme=light] .growing-series-list .series-stepper button {background:var(--surface2);color:var(--text);height:44px;min-height:44px;border:none}
+.app-shell.is-workout[data-theme=light] .growing-series-list .series-stepper input {font-size:clamp(19px,6.65vw,30px);letter-spacing:-.04em;font-weight:780;line-height:1.2}
+.app-shell.is-workout[data-theme=light] .growing-series-list .set-confirm {border-radius:14px;font-size:18px;min-height:52px;color:white}
+.app-shell.is-workout[data-theme=light] .set-row-heading b {font-weight:770;white-space:nowrap}
+.app-shell.is-workout[data-theme=light] .set-row-heading {gap:2px}
+.app-shell.is-workout[data-theme=light] .series-suggestion {font-size:clamp(11px,3.2vw,13px);line-height:18px;font-weight:520;color:var(--accent)}
+.app-shell.is-workout[data-theme=light] .workout-action-dock {background:var(--surface);border-top:1px solid var(--line);padding-top:5px}
+.app-shell.is-workout[data-theme=light] .workout-action-dock .workout-next {color:var(--accent);font-size:16px;font-weight:700}
+.app-shell.is-workout[data-theme=light] .workout-action-dock .workout-next svg {width:19px}
+.app-shell.is-workout[data-theme=light] .workout-action-dock .workout-finish {color:var(--danger);background:#fff0f2}
+.app-shell.is-workout[data-theme=light] .compact-rest {background:#dce9ff;color:var(--accent);padding-block:3px}
+.app-shell.is-workout .lite-rest-row {grid-template-columns:auto minmax(0,1fr) auto auto 44px 44px}
+.app-shell.is-workout .lite-rest-row .rest-extend {min-height:44px;min-width:49px;color:var(--accent);font-size:14px;font-weight:700}
+.app-shell.is-workout[data-theme=light] .lite-rest-row b {font-size:clamp(20px,6.5vw,25px);letter-spacing:-.04em}
+.app-shell.is-workout[data-theme=light] .lite-rest-row span {font-weight:650}
+.app-shell.is-workout[data-theme=light] .lite-rest-row .icon-button {background:none;color:var(--accent)}
+.app-shell .series-pad .sheet-body {display:grid;gap:12px;padding:12px 14px;overflow:auto}
+.app-shell .series-pad :is(.pad-values,.pad-digits) {display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.app-shell .series-pad .pad-digits {grid-template-columns:repeat(3,minmax(0,1fr))}
+.app-shell .series-pad :is(.pad-values,.pad-digits) button {background:var(--surface2);border:none;min-height:clamp(46px,6.6svh,61px);display:grid;place-items:center;min-width:0;color:var(--text);border-radius:14px;font-weight:640;font-size:23px}
+.app-shell .series-pad .pad-values button {background:var(--bg);border:1px solid var(--line);gap:3px;font-size:13px;padding-block:9px}
+.app-shell .series-pad .pad-values button[aria-pressed=true] {border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.app-shell .series-pad .pad-values b {font-size:clamp(21px,5.9vw,27px);font-variant-numeric:tabular-nums;max-width:100%;overflow-wrap:anywhere;letter-spacing:-.03em}
+.app-shell .series-pad .pad-values b[data-replace=true] {background:var(--accent);color:var(--on-accent);padding-inline:6px;border-radius:6px}
+.app-shell .series-pad .pad-digits button:active {background:var(--accent);color:var(--on-accent)}
+.app-shell .series-pad .pad-digits button:disabled {opacity:.25}
+.app-shell .series-pad .sheet-footer .primary-cta {width:100%;justify-content:center}
+@media (max-width:365px) {
+  .app-shell.is-workout .lite-rest-row>svg {display:none}
+  .app-shell.is-workout .lite-rest-row {grid-template-columns:minmax(0,1fr) auto auto 44px 44px;gap:1px}
+  .app-shell.is-workout[data-theme=light] .growing-series-list .set-fields {gap:5px}
+  .app-shell.is-workout[data-theme=light] .growing-series-list .series-stepper input {font-size:18px}
+  .app-shell.is-workout[data-theme=light] .growing-series-list .set-row.active {padding-inline:5px}
+  .app-shell[data-theme=light] .progress-subnav .p2-segments {display:flex;flex-wrap:wrap}
+  .app-shell[data-theme=light] .progress-subnav .p2-segments button {flex:1 1 29%;font-size:13px}
+  .app-shell[data-theme=light] .lite-next-plan span span {font-size:12px}
+}
+@media (prefers-reduced-motion:no-preference) {
+  .app-shell[data-theme=light] button {transition:background-color .15s,color .15s,filter .1s}
+  .app-shell[data-theme=light] button:active {filter:brightness(.93)}
+  .app-shell[data-theme=light] :is(.strength-page,.lite-home,.settings-page,.measurements-page,.series-pad) {animation:appear .16s ease-out}
+  .app-shell[data-theme=light] .workout-progress span {transition:width .25s ease}
+  @keyframes appear {from{opacity:.5}to{opacity:1}}
+}
+.app-shell[data-theme=light] .measurements-page .body-view-modes {background:#e5ebf7}
+.app-shell[data-theme=light] .body-view-modes button:not([aria-selected=true]) {color:var(--text);background:transparent}
+.app-shell[data-theme=light] .measurements-page :is(.body-date-controls select,.body-profile-current button,.body-profile-current) {background:var(--surface2);color:var(--text);border-color:var(--line)}
+.app-shell[data-theme=light] .p2-grid .primary-cta {font-size:14px;padding:8px}
+.previous-workout .short-summary {display:none}
+.app-shell[data-theme=light] .previous-workout[data-short=true] {position:relative}
+.app-shell[data-theme=light] .previous-workout[data-short=true] :is(.previous-workout-heading>div,.full-summary),
+.app-shell[data-theme=light] .previous-workout[data-short=true]:has(details[open]) .previous-workout-match[data-matched=true] {display:none}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .previous-workout-heading {justify-content:flex-end}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .short-summary {display:inline;color:var(--text);font-weight:680}
+.app-shell[data-theme=light] .previous-workout[data-short=true] summary {position:absolute;inset:2px 58px auto 12px;line-height:38px;white-space:nowrap;cursor:pointer}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .saved-series {grid-auto-columns:1fr;grid-auto-flow:column;gap:8px;padding-bottom:5px}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .saved-series li {display:flex;flex-direction:column;gap:2px;padding:4px 0;font-size:13px}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .saved-series li small {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+.app-shell[data-theme=light] .previous-workout[data-short=true] .saved-series li strong {font-size:16px}

@@ -34,7 +34,7 @@ export function dashboardMetrics(workouts, completedDays, now = new Date()) {
 }
 
 const dayNames = [["nd", "niedz", "niedziela"], ["pon", "poniedziałek"], ["wt", "wtorek"], ["śr", "środa"], ["czw", "czwartek"], ["pt", "piątek"], ["so", "sob", "sobota"]];
-function scheduledToday(plan, day) {
+export function scheduledToday(plan, day) {
   const tokens = String(plan.days || "").toLocaleLowerCase("pl-PL").split(/[\s·,;/]+/).filter(Boolean);
   return tokens.length > 0 && tokens.every(token => dayNames.some(names => names.includes(token))) && tokens.some(token => dayNames[day].includes(token));
 }

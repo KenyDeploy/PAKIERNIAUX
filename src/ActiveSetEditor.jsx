@@ -6,8 +6,11 @@ import { DialogSheet } from "./DialogSheet";
 import { confirmationRow, isBodyweightExercise, seriesResultLabel } from "./workoutSession.js";
 import { liveComparison, liveRecords, recordDelta } from "./performanceRecords.js";
 import "./ActiveSetEditor.css";
+import { SeriesPad } from "./SeriesPad.jsx";
 
 export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, exerciseIndex, sessionId, onPersist, onConfirm, restModule, previous = [], history = [] }) {
+  const [pad,setPad] = useState(null);
+  const touchPad = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)")?.matches;
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [removing, setRemoving] = useState(null);
@@ -42,7 +45,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
     let frame;
     const reveal = () => {
       const focused = document.activeElement;
-      if (!node?.contains(focused) || focused.tagName !== "INPUT") return;
+      if (!node?.contains(focused) || focused.tagName !== "INPUT" || focused.inputMode === "none") return;
       const scroller = node.closest(".content");
       const bounds = scroller.getBoundingClientRect(), field = focused.getBoundingClientRect();
       const save = focused.closest(".set-row")?.querySelector(".set-confirm")?.getBoundingClientRect();
@@ -66,7 +69,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
   },[]);
   function change(field,value) {
     if (editing) setEditing(current => ({...current,values:{...current.values,[field]:value}}));
-    else persist(current => updateSeriesField(current,currentIndex,field,value));
+    else return persist(current => updateSeriesField(current,currentIndex,field,value));
   }
   function step(field,direction) {
     try { change(field,steppedSeriesValue(row[field],field,direction,Number(exercise.weightStep) || 2.5)); }
@@ -125,10 +128,13 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
         <details className="p2-rir" key={row.id ?? currentIndex}><summary aria-label="RIR opcjonalny">RIR {String(row.rir ?? "") || "· opcjonalnie"} <ChevronDown size={14}/></summary><label>Powtórzenia w zapasie<input type="number" min="0" max="10" inputMode="numeric" value={row.rir ?? ""} onChange={event => change("rir",event.target.value)}/></label></details>
         {!savedEdit && <button type="button" className="series-delete" aria-label={"Usuń serię "+(currentIndex+1)} onClick={() => requestDelete(currentIndex)}><Trash2 size={16}/></button>}
       </div>
-      {suggestion && <p className="series-suggestion">Sugestia {suggestion.historical ? "z poprzedniego treningu" : "z ostatniej zatwierdzonej serii tej sesji"}{!row.weightSuggested || !row.repsSuggested ? " · pozostałe podpowiedziane wartości" : ""}</p>}
+      {!savedEdit && <p className="series-suggestion">{suggestion ? <>{row.weightSuggested && row.repsSuggested ? "Podpowiedź" : row.weightSuggested ? "Ciężar" : "Powtórzenia"} {suggestion.historical ? "z poprzedniego treningu" : "z ostatniej serii tej sesji"}</> : "Wpisz wynik serii"}</p>}
       <div className="set-fields">{[["weight",bodyweight?"Dodatkowe kg":"Ciężar (kg)","Ciężar","decimal"],["reps","Powtórzenia","Powtórzenia","numeric"]].map(([field,label,accessible,inputMode]) => <label key={field}>{label}<span className="series-stepper">
         <button type="button" aria-label={"Zmniejsz "+accessible.toLowerCase()+" serii "+(currentIndex+1)} onClick={() => step(field,-1)}><Minus size={18}/></button>
-        <input aria-label={accessible+" serii "+(currentIndex+1)} autoComplete="off" inputMode={inputMode} type="text" value={row[field] ?? ""} onChange={event => change(field,event.target.value)} placeholder={field==="weight"&&bodyweight ? "0" : "—"}/>
+        <input aria-label={accessible+" serii "+(currentIndex+1)} autoComplete="off" inputMode={touchPad ? "none" : inputMode} type="text"
+          onPointerDown={event=>{if(touchPad && event.pointerType==="touch") event.preventDefault();}}
+          onClick={()=>{if(touchPad)setPad(field);}}
+          onKeyDown={event=>{if(touchPad && event.key==="Enter")setPad(field);}} value={row[field] ?? ""} onChange={event => change(field,event.target.value)} placeholder={field==="weight"&&bodyweight ? "0" : "—"}/>
         <button type="button" aria-label={"Zwiększ "+accessible.toLowerCase()+" serii "+(currentIndex+1)} onClick={() => step(field,1)}><Plus size={18}/></button>
       </span></label>)}</div>
       <button type="button" className="set-confirm" aria-label={"Zatwierdź serię "+(currentIndex+1)} onClick={confirm}><Check size={20}/>{savedEdit?"Zapisz zmiany":"Zapisz serię"}</button>
@@ -141,7 +147,9 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
         return appendSeries(current,previous);
       })) revealNext.current=false;
     }}><Plus size={18}/> Dodaj serię</button>}
-    {error && !removing && <p className="form-error" role="alert">{error}</p>}
+    {pad && row && <SeriesPad key={row.id ?? currentIndex} initial={pad} row={row} number={currentIndex+1}
+      weightLabel={bodyweight?"Dodatkowe kg":"Ciężar (kg)"} onChange={change} onClose={()=>setPad(null)} error={error}/>}
+    {error && !removing && !pad && <p className="form-error" role="alert">{error}</p>}
     {removing && <DialogSheet labelledBy="remove-series-title" onClose={() => setRemoving(null)} className="remove-series-sheet">
       <header className="sheet-header"><h2 id="remove-series-title">Usunąć serię {removing.number}?</h2><button type="button" className="icon-button" aria-label="Anuluj usuwanie serii" onClick={() => setRemoving(null)}><X size={20}/></button></header>
       <div className="sheet-body"><p>Wpisane wartości zostaną usunięte z bieżącej sesji.</p>{error && <p className="form-error" role="alert">{error}</p>}</div>

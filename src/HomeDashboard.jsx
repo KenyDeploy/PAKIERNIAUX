@@ -1,12 +1,12 @@
-import { Check, ChevronRight, CirclePlay, Droplets, Dumbbell, Plus, Scale } from "lucide-react";
-import { dashboardMetrics, dashboardPlan } from "./dashboard.js";
+import { Check, ChevronRight, CirclePlay, Play, Droplets, Dumbbell, Plus, Scale } from "lucide-react";
+import { dashboardMetrics, dashboardPlan, scheduledToday } from "./dashboard.js";
 import { dateKey, planName, trainingAttendance, weekDates } from "./training.js";
 import { foodFormat, foodTotals } from "./nutrition.js";
 import { MiniChart } from "./MiniChart.jsx";
 
 const number = value => value.toLocaleString("pl-PL",{maximumFractionDigits:1});
 const counted = (value,forms) => value+" "+forms[value===1 ? 0 : [2,3,4].includes(value%10) && ![12,13,14].includes(value%100) ? 1 : 2];
-const weekdays = ["P","W","Ś","C","P","S","N"];
+const weekdays = ["Pn","Wt","Śr","Cz","Pt","So","Nd"];
 const dateLabel = day => new Date(day+"T12:00:00").toLocaleDateString("pl-PL",{weekday:"long",day:"numeric",month:"long"});
 function summary(data, today) {
   const attendance = trainingAttendance(data.workouts,data.completedDays);
@@ -15,7 +15,7 @@ function summary(data, today) {
   return {attendance,days,count};
 }
 
-export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, completedDays, measurements, today, water,
+export function HomeDashboard({ light, nickname, plans, selectedPlanId, activeSession, workouts, completedDays, measurements, today, water,
   onStart, onPlans, onHistory, onRegularity, onBody, onWater, setup, exercises, meals, nutritionGoals, onFood, onMeal, weeklyGoal = 3 }) {
   const {plan,label} = dashboardPlan(plans,selectedPlanId,activeSession,today,workouts);
   const entries = activeSession ? activeSession.exercises : (plan?.exercises || []).map(id => exercises.find(item => item.id === id)).filter(Boolean);
@@ -27,25 +27,38 @@ export function HomeDashboard({ plans, selectedPlanId, activeSession, workouts, 
   const measured=readings[0], previous=readings.find(row=>row.date!==measured?.date);
   const difference=previous ? Number(measured.weight)-Number(previous.weight) : null;
   const food=foodTotals(meals), goal=nutritionGoals?.kcal;
+  const proteinGoal = nutritionGoals?.protein;
+  const progress = (amount,target) => target>0 ? Math.min(100,(amount ?? 0)*100/target) + "%" : "0%";
+  const name = typeof nickname === "string" ? nickname.trim().slice(0,24) : "";
   return <div className="home-dashboard lite-home">
-    <header className="lite-intro"><p>{dateLabel(today)}</p><h1>{activeSession ? "Wróć do treningu." : "Czas na trening."}</h1></header>
+    <header className="lite-intro"><p>{dateLabel(today)}</p><h1>{activeSession ? "Wróć do treningu" : light ? (name ? "Cześć, "+name+"!" : "Cześć!") : "Czas na trening."}</h1></header>
     <section className="lite-next" aria-label="Twój plan treningowy">
       <button type="button" className="lite-next-plan" onClick={onPlans}><span><small>{label}</small><b>{plan ? planName(plan.name) : "Twój plan treningowy"}</b>
       <span>{plan ? counted(entries.length,["ćwiczenie","ćwiczenia","ćwiczeń"])+" · "+counted(series,["seria","serie","serii"]) : "Zaplanuj pierwszy trening"}</span></span><i><Dumbbell size={54}/></i></button>
       <button className="primary-cta dashboard-start" type="button" aria-label={activeSession?"Wznów rozpoczęty trening":startLabel} onClick={() => canStart ? onStart(plan) : onPlans()}>
-        {canStart ? <CirclePlay size={21}/> : <Plus size={21}/>}<span>{startLabel}</span>
+        {canStart ? light ? <Play fill="currentColor" size={20}/> : <CirclePlay size={21}/> : <Plus size={21}/>}<span>{startLabel}</span>
       </button>
     </section>
     <section className="lite-week">
       <button className="lite-section-link" type="button" onClick={onRegularity}><span>Twój tydzień</span><small>{count} z {weeklyGoal} treningów</small></button>
-      <div className="lite-days">{days.map((day,index) => <div key={day} data-today={day===today} data-attended={attendance.dates.includes(day)} aria-label={day+(attendance.dates.includes(day) ? " · trening" : "")}><small>{weekdays[index]}</small><b>{attendance.dates.includes(day) ? <Check size={17}/> : Number(day.slice(-2))}</b></div>)}</div>
+      <div className="lite-days">{days.map((day,index) => <div key={day} data-planned={day>=today && plans.some(item=>scheduledToday(item,new Date(day+"T12:00:00").getDay()))} data-today={day===today} data-attended={attendance.dates.includes(day)} aria-label={day+(attendance.dates.includes(day) ? " · trening" : "")}><small>{weekdays[index]}</small><b>{attendance.dates.includes(day) ? <Check size={17}/> : Number(day.slice(-2))}</b></div>)}</div>
     </section>
     <section className="lite-nutrition">
-      <header><button type="button" className="lite-section-link" onClick={onFood}>Odżywianie</button><button type="button" className="icon-button" aria-label="Dodaj posiłek" onClick={onMeal}><Plus size={21}/></button></header>
+      <header><button type="button" className="lite-section-link" onClick={onFood} aria-label="Odżywianie">{light ? "Jedzenie" : "Odżywianie"}</button><button type="button" className="icon-button" aria-label="Dodaj posiłek" onClick={onMeal}><Plus size={21}/></button></header>
+      {light ? <button className="energy-summary" type="button" onClick={onFood}>
+        <span className="energy-rings" style={{"--calories":progress(food.kcal.value,goal),"--protein":progress(food.protein.value,proteinGoal)}}>
+          <span><b>{foodFormat(food.kcal.value)}</b><small>{goal>0 ? "/ "+foodFormat(goal)+" kcal" : "kcal"}</small></span>
+        </span>
+        <span className="protein-summary">Białko
+          <span><b>{foodFormat(food.protein.value)}</b>{proteinGoal>0 ? " / "+foodFormat(proteinGoal) : ""} g</span>
+          {proteinGoal>0 && <progress aria-label="Realizacja celu białka" value={food.protein.value ?? 0} max={proteinGoal}/>}
+          <small>{food.kcal.missing || food.protein.missing ? "Niepełny bilans" : goal>0 && food.kcal.value!=null ? (goal>=food.kcal.value?"Zostało ":"Ponad cel o ")+foodFormat(Math.abs(goal-food.kcal.value))+" kcal" : meals.length ? "Zobacz bilans" : "Dodaj pierwszy posiłek"}</small>
+        </span>
+      </button> : <>
       <button className="lite-energy" type="button" onClick={onFood}><b>{foodFormat(food.kcal.value)}</b><span>{goal>0 ? "/ "+foodFormat(goal)+" kcal" : "kcal"}</span></button>
       {goal>0 && <progress aria-label="Realizacja celu kalorii" value={food.kcal.value ?? 0} max={goal}/>}
       {food.kcal.missing>0 && <small className="muted">Niepełny bilans kalorii</small>}
-      <div className="lite-macros">{[["protein","Białko"],["carbs","Węgle"],["fat","Tłuszcze"]].map(([key,title]) => <div key={key}><small>{title}</small><b>{foodFormat(food[key].value)}{food[key].value!=null?" g":""}</b>{food[key].missing>0 && <small>Niepełne</small>}</div>)}</div>
+      <div className="lite-macros">{[["protein","Białko"],["carbs","Węgle"],["fat","Tłuszcze"]].map(([key,title]) => <div key={key}><small>{title}</small><b>{foodFormat(food[key].value)}{food[key].value!=null?" g":""}</b>{food[key].missing>0 && <small>Niepełne</small>}</div>)}</div></>}
     </section>
     <section className="lite-health">
       <button type="button" onClick={onBody}><span><Scale size={19}/> Masa ciała</span><b>{measured ? number(Number(measured.weight))+" kg" : "—"}</b><small>{difference!=null ? (difference>0?"+":"")+number(difference)+" kg" : measured ? "Ostatni pomiar" : "Dodaj pomiar"}</small></button>

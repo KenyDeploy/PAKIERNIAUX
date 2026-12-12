@@ -76,7 +76,28 @@ export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto, recordI
   </div>;
 }
 
-export function StrengthPage({ exercises, workouts, favourites, selected, onSelect, onWorkout, onPhoto, histories: sharedHistories, recordItems }) {
+function RecentTrend({ exercise, sessions, open }) {
+  const [range,setRange] = useState(30);
+  const best = bestLoad(sessions[0].sets);
+  const metric = best ? "weight" : "reps";
+  const points = rangePoints(exerciseChartPoints(sessions,metric,best?.reps),range);
+  const unit = best ? "kg" : "powt.";
+  const delta = points.length>1 ? points.at(-1).value - points.at(-2).value : null;
+  return <article className="s2-card recent-trend">
+    <button type="button" onClick={open}>{exercise.name}<ChevronRight size={19}/></button>
+    <div className="trend-metric">
+      {points.length>0 && <strong>{format(points.at(-1).value)} {unit}</strong>}
+      {delta!=null && <span data-positive={delta>0} title="Zmiana względem poprzedniego wyniku">{delta>0?"+":""}{format(delta)} {unit}</span>}
+      <select aria-label="Okres wykresu na pulpicie" value={range ?? ""} onChange={e=>setRange(Number(e.target.value)||null)}>
+        {rangeOptions.map(([id,label])=><option key={label} value={id ?? ""}>{label}</option>)}
+      </select>
+    </div>
+    <small>{best ? "Największy ciężar przy "+best.reps+" powt." : "Najwięcej powtórzeń w serii"}</small>
+    <ChartResult key={range} points={points} unit={unit}/>
+  </article>;
+}
+
+export function StrengthPage({ light, exercises, workouts, favourites, selected, onSelect, onWorkout, onPhoto, histories: sharedHistories, recordItems }) {
   const [filters,setFilters] = useState({ query: "", scope: "all" });
   const [showEmpty,setShowEmpty] = useState(false);
   const [showVolume,setShowVolume] = useState(false);
@@ -119,11 +140,12 @@ export function StrengthPage({ exercises, workouts, favourites, selected, onSele
     </button>;
   }
   return <div className="strength-page">
-    <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>
+    {(!light || chosen) && <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>}
     {chosen ? <StrengthDetail key={chosen.id} exercise={chosen} sessions={histories.get(String(chosen.id)) || []}
       recordItem={recordItems?.find(item => String(item.exercise.id) === String(chosen.id))} onWorkout={onWorkout} onPhoto={onPhoto}/> : <>
       <ExerciseFilters exercises={catalog} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj wyników ćwiczenia" scopeLabel="Zakres wyników" compact secondary/>
-      <section className="strength-results"><h2><Dumbbell size={19}/> Wyniki ćwiczeń</h2>{withResults.length ? withResults.map(row) : <p className="empty-state">{found.length ? "W tym widoku nie ma jeszcze zapisanych wyników." : "Nie znaleziono pasujących ćwiczeń."}</p>}</section>
+      {light && !filters.query && withResults.length>0 && <RecentTrend key={withResults[0].id} exercise={withResults[0]} sessions={histories.get(String(withResults[0].id))} open={()=>select(withResults[0].id)}/>}
+      <section className="strength-results"><h2>{light ? "Ostatnie wyniki" : <><Dumbbell size={19}/> Wyniki ćwiczeń</>}</h2>{withResults.length ? withResults.map(row) : <p className="empty-state">{found.length ? "W tym widoku nie ma jeszcze zapisanych wyników." : "Nie znaleziono pasujących ćwiczeń."}</p>}</section>
       {without.length > 0 && <details className="s2-card strength-catalog" open={showEmpty || Boolean(filters.query)} onToggle={event => { if (!filters.query) setShowEmpty(event.currentTarget.open); }}><summary>Ćwiczenia bez wyników ({without.length})</summary>{(showEmpty || filters.query) && <div>{without.map(row)}</div>}</details>}
       <details className="s2-card strength-catalog" onToggle={event => setShowVolume(event.currentTarget.open)}>
         <summary><TrendingUp size={18}/> Łączna objętość treningów</summary>{showVolume && <ChartResult points={workoutVolumePoints(workouts)} unit="kg"/>}

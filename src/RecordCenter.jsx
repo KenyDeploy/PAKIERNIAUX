@@ -1,3 +1,4 @@
+import { matchesExercise } from "./ExerciseFilters.jsx";
 import { useState } from "react";
 import { ChevronRight, Trophy } from "lucide-react";
 import { muscles, exerciseMetadata } from "./exerciseMetadata.js";
@@ -33,7 +34,7 @@ export function RecordCenter({ items, today, onWorkout }) {
   const [muscle,setMuscle] = useState("");
   const [period,setPeriod] = useState("all");
   const [page,setPage] = useState(1);
-  const match = items.filter(({exercise}) => exercise.name.toLocaleLowerCase("pl").includes(query.trim().toLocaleLowerCase("pl"))
+  const match = items.filter(({exercise}) => matchesExercise(exercise,{query})
     && (!muscle || exerciseMetadata(exercise)?.primary.includes(muscle)));
   const entries = match.flatMap(item => period === "all" ? item.best : item.events)
     .filter(record => period !== "month" || dateKey(record.date).slice(0,7) === today.slice(0,7))
