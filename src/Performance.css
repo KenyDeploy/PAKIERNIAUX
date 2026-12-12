@@ -30,7 +30,7 @@
 .performance-records li > strong { margin-inline-start:auto; white-space:nowrap; font-variant-numeric:tabular-nums; }
 .performance-records .icon-button { min-width:44px; min-height:44px; }
 .performance-records small,.performance-measure-list small,.performance-link small,.replacement-row small,.chart-average { color:var(--muted); font-size:.78rem; display:block; }
-.performance-link { text-align:start; width:100%; background:none; color:var(--text); border-radius:0; }
+.performance-link { text-align:start; width:100%; background:none; color:var(--text); border:0; border-bottom:1px solid var(--line); border-radius:0; }
 .performance-link svg { flex:none; }
 .body-performance { padding:14px; border:1px solid var(--line); border-radius:18px; background:var(--surface); }
 .muscle-controls { display:grid; grid-template-columns:1fr minmax(112px,.65fr); align-items:center; gap:10px; }

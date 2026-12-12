@@ -144,6 +144,7 @@ try {
   await progress(page,"Mięśnie");
   await waitText(page.locator(".muscle-result"),/Klatka piersiowa/);
   assert.equal(await page.locator(".muscle-result dd").first().textContent(),"9");
+  assert.equal(await page.locator(".muscle-result .performance-link").first().evaluate(button => getComputedStyle(button).borderLeftWidth),"0px");
   await shot(page,"03-mapa-przod");
   await page.locator(".muscle-result").scrollIntoViewIfNeeded();
   await shot(page,"03a-mapa-serie");

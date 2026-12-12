@@ -10,6 +10,8 @@ Kod bazowy to [tag `v2.0.0`](https://github.com/KenyDeploy/PAKIERNIAUX/tree/v2.0
 
 W razie krytycznej regresji użyj [Instant Rollback](https://vercel.com/docs/instant-rollback) i wybierz wskazane wdrożenie 2.0.0. Zweryfikuj domenę, logowanie i synchronizację. Oba wydania korzystają z tej samej funkcji `pakiernia_save`; cofnięcie aplikacji nie wymaga cofania bazy. Po zapisaniu treningu zamknij wszystkie karty Pakierni i okno PWA, a następnie otwórz aplikację online, aby aktywować właściwą wersję pamięci podręcznej. Zachowaj lokalny cache, dopóki oczekujące zapisy nie zostaną zsynchronizowane.
 
+Jeśli Vercel pokazuje wyłącznie ostatnie wdrożenie na liście Instant Rollback, odtwórz produkcyjny build z taga `v2.0.0` w tym samym projekcie i przypisz stałą domenę po sprawdzeniu konfiguracji Supabase. Zachowaj bieżącą bazę i uprawnienia.
+
 ## Archiwum procedury 2.0.0
 
 Produkcja działa pod adresem [pakierniaux.vercel.app](https://pakierniaux.vercel.app/) w istniejącym projekcie Vercel `keny-dev/pakierniaux`. Projekt Supabase Pakiernia ma identyfikator `tilajhubcuvibkwqxfpy`. Build produkcyjny wymaga adresu tego projektu i publicznego klucza klienta. Preview pozostaje izolowany w trybie urządzenia.
