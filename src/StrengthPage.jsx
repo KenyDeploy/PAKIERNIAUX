@@ -5,7 +5,9 @@ import { ExerciseFilters, matchesExercise, recentExerciseIds } from "./ExerciseF
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { SectionNav } from "./SectionNav.jsx";
 import { TrendChart } from "./Visuals.jsx";
-import { exerciseHistory, historySetLabel, historyVolumeLabel } from "./exerciseHistory.js";
+import { exerciseHistoryIndex, historySetLabel, historyVolumeLabel } from "./exerciseHistory.js";
+import { recordCatalog, supportsEstimate } from "./performanceRecords.js";
+import { ExerciseRecords } from "./RecordCenter.jsx";
 import { exerciseChartPoints, workoutVolumePoints } from "./chartData.js";
 import { planName } from "./training.js";
 
@@ -16,7 +18,6 @@ const bestLoad = rows => loadRows(rows).reduce((best,row) => !best || row.weight
 const rangeOptions = [[7,"7 dni"],[30,"30 dni"],[90,"90 dni"],[null,"Całość"]];
 const rangePoints = (points, range) => range == null ? points : points.filter(point => point.time >= Date.now() - range * 86400000);
 const metrics = [["weight","Ciężar"],["reps","Powt."],["volume","Objętość"]];
-const estimatedEquipment = new Set(["Sztanga","Hantle","Suwnica Smitha"]);
 
 function ChartResult({ points, unit }) {
   if (!points.length) return <p className="empty-state">Brak zapisów dla tej metryki w wybranym okresie.</p>;
@@ -24,7 +25,7 @@ function ChartResult({ points, unit }) {
   return <TrendChart points={points} unit={unit}/>;
 }
 
-export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto }) {
+export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto, recordItem }) {
   const latest = sessions[0];
   const [range, setRange] = useState(null);
   const [metric, setMetric] = useState(() => sessions.some(row => row.sets.some(set => set.weight > 0)) ? "weight" : "reps");
@@ -36,7 +37,8 @@ export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto }) {
   const previous = compare.at(-2);
   const delta = previous ? latestComparable.value - previous.value : null;
   const best = bestLoad(sessions.flatMap(row => row.sets).filter(set => set.reps === comparableReps));
-  const allowEstimate = estimatedEquipment.has(exercise.equipment) && sessions.some(row => row.sets.some(set => set.weight > 0 && set.reps <= 10));
+  const allowEstimate = supportsEstimate(exercise) && sessions.some(row => row.sets.some(set => set.weight > 0 && set.reps <= 10));
+  const records = useMemo(() => recordItem || recordCatalog([], [exercise],new Map([[String(exercise.id),sessions]]))[0],[recordItem,exercise,sessions]);
   const currentMetric = metric === "1rm" && !allowEstimate ? "weight" : metric;
   const points = rangePoints(currentMetric === "weight" ? compare : exerciseChartPoints(sessions,currentMetric),range);
   return <div className="strength-detail">
@@ -52,6 +54,7 @@ export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto }) {
           {previous && <small className="strength-delta">{delta > 0 ? "+" : ""}{format(delta)} kg · względem {dateLabel(previous.time)}{latestComparable.time !== latest.date ? ` (wynik z ${dateLabel(latestComparable.time)})` : ""}</small>}</article>
       </div>
       <section className="strength-latest"><h3>Serie z ostatniego treningu</h3><SavedSeries session={latest}/></section>
+      <ExerciseRecords item={records} onWorkout={onWorkout}/>
       <section className="s2-card chart-panel strength-chart"><h3>Progres ćwiczenia</h3>
         <SectionNav label="Metryka siły" options={allowEstimate ? [...metrics,["1rm","Szac. 1RM"]] : metrics} value={currentMetric} onChange={setMetric}/>
         <SectionNav label="Zakres wykresu" options={rangeOptions} value={range} onChange={setRange}/>
@@ -73,7 +76,7 @@ export function StrengthDetail({ exercise, sessions, onWorkout, onPhoto }) {
   </div>;
 }
 
-export function StrengthPage({ exercises, workouts, favourites, selected, onSelect, onWorkout, onPhoto }) {
+export function StrengthPage({ exercises, workouts, favourites, selected, onSelect, onWorkout, onPhoto, histories: sharedHistories, recordItems }) {
   const [filters,setFilters] = useState({ query: "", scope: "all" });
   const [showEmpty,setShowEmpty] = useState(false);
   const [showVolume,setShowVolume] = useState(false);
@@ -85,12 +88,11 @@ export function StrengthPage({ exercises, workouts, favourites, selected, onSele
     for (const workout of workouts) for (const row of workout.exercises || []) {
       if (!byId.has(String(row.id))) byId.set(String(row.id),row);
     }
-    const ids = new Set(workouts.flatMap(workout => (workout.exercises || []).map(row => String(row.id))));
     return {
       catalog: [...byId.values()],
-      histories: new Map([...ids].map(id => [id,exerciseHistory(workouts,id)])),
+      histories: sharedHistories || exerciseHistoryIndex(workouts),
     };
-  },[exercises,workouts]);
+  },[exercises,workouts,sharedHistories]);
   const chosen = catalog.find(item => String(item.id) === selected);
   const found = catalog.filter(item => matchesExercise(item,filters,favourites,recent));
   const withResults = found.filter(item => histories.get(String(item.id))?.length)
@@ -118,7 +120,8 @@ export function StrengthPage({ exercises, workouts, favourites, selected, onSele
   }
   return <div className="strength-page">
     <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>
-    {chosen ? <StrengthDetail key={chosen.id} exercise={chosen} sessions={histories.get(String(chosen.id)) || []} onWorkout={onWorkout} onPhoto={onPhoto}/> : <>
+    {chosen ? <StrengthDetail key={chosen.id} exercise={chosen} sessions={histories.get(String(chosen.id)) || []}
+      recordItem={recordItems?.find(item => String(item.exercise.id) === String(chosen.id))} onWorkout={onWorkout} onPhoto={onPhoto}/> : <>
       <ExerciseFilters exercises={catalog} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj wyników ćwiczenia" scopeLabel="Zakres wyników" compact secondary/>
       <section className="strength-results"><h2><Dumbbell size={19}/> Wyniki ćwiczeń</h2>{withResults.length ? withResults.map(row) : <p className="empty-state">{found.length ? "W tym widoku nie ma jeszcze zapisanych wyników." : "Nie znaleziono pasujących ćwiczeń."}</p>}</section>
       {without.length > 0 && <details className="s2-card strength-catalog" open={showEmpty || Boolean(filters.query)} onToggle={event => { if (!filters.query) setShowEmpty(event.currentTarget.open); }}><summary>Ćwiczenia bez wyników ({without.length})</summary>{(showEmpty || filters.query) && <div>{without.map(row)}</div>}</details>}

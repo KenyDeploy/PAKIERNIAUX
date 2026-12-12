@@ -10,13 +10,14 @@ import { BodyTimeComparison } from "./BodyTimeComparison";
 import { allBodyMetrics, bodyNumber, bodyState, bodyGoals, compareBodyStates, datedMeasurements, deleteBodyMeasurement, measurementRef } from "./bodyMeasurements.js";
 import { measurementProgress } from "./measurementProgress.js";
 import { ProgressPhotos } from "./ProgressPhotos.jsx";
+import { BodyPerformance } from "./BodyPerformance.jsx";
 import "./Measurements.css";
 import "./MeasurementsPremium.css";
 import "./Measurements3.css";
 
 const format = value => value == null ? "—" : value.toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 const dateLabel = value => value ? new Date(`${value}T12:00:00`).toLocaleDateString("pl-PL") : "—";
-export function MeasurementsPage({ data, today, onPersist, owner }) {
+export function MeasurementsPage({ data, today, onPersist, owner, records = [] }) {
   const [tab, setTab] = useState("history"), [metricKey, setMetric] = useState("waist"), [view, setView] = useState("front");
   const [dialog, setDialog] = useState(null), [entry, setEntry] = useState(null), [error, setError] = useState("");
   const [which, setWhich] = useState("now");
@@ -60,6 +61,7 @@ export function MeasurementsPage({ data, today, onPersist, owner }) {
     {tab === "photos" && <ProgressPhotos owner={owner} data={data} today={today} onPersist={onPersist}/>}
     {tab !== "photos" && <><div className="p2-grid"><button type="button" className="primary-cta body-add-measurement" onClick={() => edit(null)}><Plus size={20} /> {rows.length ? "Dodaj pomiar" : "Dodaj pierwszy pomiar"}</button>
       <button type="button" className="secondary-cta" onClick={() => {setEntry(null);setDialog("weight");}}>+ Sama waga</button></div>
+    {tab === "history" && <BodyPerformance data={data} today={today} records={records}/>}
     {tab === "history" && !rows.length && <div className="s2-card s2-empty"><Ruler size={25}/><h2>Pierwszy pomiar</h2><p>Dodaj masę lub obwód, aby zobaczyć historię i porównać zmiany.</p></div>}
     {tab === "history" && rows.length > 0 && <div className="body-overview">{overview.map(item => <button key={item.key} type="button" className="s2-card" aria-pressed={metric.key === item.key} onClick={() => {chooseMetric(item.key);window.requestAnimationFrame(() => document.querySelector(".body-list-panel")?.scrollIntoView({block:"start"}));}}>
       <small>{item.label}</small><strong>{format(item.value)} {item.unit}</strong><small>{dateLabel(item.latest.date)}</small>{item.deltaPrevious != null && <span>{signed(item.deltaPrevious)} {item.unit}</span>}<ChevronRight size={15}/></button>)}</div>}

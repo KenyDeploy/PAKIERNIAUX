@@ -1,12 +1,13 @@
-import { useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Check, ChevronDown, Minus, Pencil, Plus, Trash2, Trophy, X } from "lucide-react";
 import { validSet } from "./training.js";
 import { activeSeriesIndex, appendSeries, canAppendSeries, changeExerciseSeries, removeSeries, selectSeries, seriesSuggestion, seriesNeedsConfirmation, seriesReference, steppedSeriesValue, updateSeriesField } from "./activeSeries.js";
 import { DialogSheet } from "./DialogSheet";
 import { confirmationRow, isBodyweightExercise, seriesResultLabel } from "./workoutSession.js";
+import { liveComparison, liveRecords, recordDelta } from "./performanceRecords.js";
 import "./ActiveSetEditor.css";
 
-export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, exerciseIndex, sessionId, onPersist, onConfirm, restModule, previous = [] }) {
+export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, exerciseIndex, sessionId, onPersist, onConfirm, restModule, previous = [], history = [] }) {
   const [editing, setEditing] = useState(null);
   const [expanded, setExpanded] = useState(false);
   const [removing, setRemoving] = useState(null);
@@ -20,6 +21,8 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
   const bodyweight = isBodyweightExercise(exercise);
   const suggestion = !editing && row && (row.weightSuggested || row.repsSuggested) ? seriesSuggestion(exercise,previous,currentIndex) : null;
   const completed = exercise.sets.map((row,index) => ({row,index})).filter(({row}) => row.completed && !row.skipped);
+  const recent = completed.reduce((latest,item) => !latest || (item.row.confirmedAt ?? 0) >= (latest.row.confirmedAt ?? 0) ? item : latest,null);
+  const records = useMemo(() => liveRecords(exercise,history),[exercise,history]);
   const savedEdit = Boolean(editing && source?.completed);
   const persist = transform => {
     try {
@@ -86,9 +89,16 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
     if (seriesNeedsConfirmation(exercise.sets[index])) setRemoving({...reference,number:index+1});
     else erase(reference);
   }
+  function performance(row,index) {
+    const hits = records.get(index);
+    return <span className="series-performance"><small>{liveComparison(row,index,history[0])}</small>
+      {hits && <span className="series-record" title="Rekord tymczasowy do zapisania treningu"><Trophy size={14} aria-hidden="true"/>
+        {hits.length > 1 ? `Nowe rekordy (${hits.length})` : "Nowy rekord"} · {recordDelta(hits[0])}</span>}</span>;
+  }
   function listRow(row,index) {
     return <div key={row.id ?? index} className={"series-entry series-compact "+(row.completed?"completed":"waiting")} data-series-index={index} data-series-id={row.id}>
-      <div className="series-result"><b>Seria {index+1}</b><span>{seriesResultLabel(exercise,row)}{row.rir != null && row.rir !== "" ? " · RIR "+row.rir : ""}</span></div>
+      <div className="series-result"><b>Seria {index+1}</b><span>{seriesResultLabel(exercise,row)}{row.rir != null && row.rir !== "" ? " · RIR "+row.rir : ""}</span>
+        {row.completed && !exercise.skipped && performance(row,index)}</div>
       <button type="button" disabled={exercise.skipped} aria-label={"Edytuj serię "+(index+1)} onClick={() => {
         if (row.completed) {
           revealNext.current=true;
@@ -106,6 +116,7 @@ export function ActiveSetEditor({ exercise, targetSets = exercise.targetSets, ex
         <span>Wykonane serie ({completed.length})</span><Check size={18}/><ChevronDown size={18}/>
       </button>
       {expanded && <div>{completed.map(({row,index}) => listRow(row,index))}</div>}
+      {!expanded && recent && !exercise.skipped && <p className="series-live-summary" role="status" key={recent.row.id ?? recent.index}>{performance(recent.row,recent.index)}</p>}
     </section>}
     {otherDrafts.length > 0 && <details className="other-drafts"><summary>Pozostałe szkice ({otherDrafts.length})</summary>{otherDrafts.map(({row,index}) => listRow(row,index))}</details>}
     {restModule}

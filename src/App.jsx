@@ -62,7 +62,13 @@ import { dateKey, number, createSession, completeSession, validSet, trainingAtte
 import { ExerciseVisual } from "./Visuals";
 import { DialogSheet } from "./DialogSheet";
 import { activeSeriesIndex } from "./activeSeries.js";
-import { exerciseHistory } from "./exerciseHistory.js";
+import { exerciseHistory, exerciseHistoryIndex } from "./exerciseHistory.js";
+import { isBuiltInExercise } from "./exerciseMetadata.js";
+import { ExerciseMetadataFields, readTrainingMetadata } from "./ExerciseMetadataFields.jsx";
+import { MuscleMap } from "./MuscleMap.jsx";
+import { ExerciseRecords, RecordCenter } from "./RecordCenter.jsx";
+import { recordCatalog } from "./performanceRecords.js";
+import "./Performance.css";
 import { PreviousWorkout, SavedSeries } from "./ExerciseResults.jsx";
 import { ExerciseHistorySheet } from "./ExerciseHistorySheet";
 import { SessionExerciseMenu } from "./SessionExerciseMenu";
@@ -102,7 +108,7 @@ const initialPlans = [
 const defaultData = { plans: initialPlans, exercises: [...starterExercises, ...catalog], measurements: [], workouts: [], completedDays: [], waterByDate: {},
   mealEntries: [], mealFavourites: [], progressPhotos: [], activeSession: null };
 const trainingTabs = [["plans", "Moje plany"], ["exercises", "Ćwiczenia"], ["history", "Historia"]];
-const progressTabs = [["stats", "Siła"], ["body", "Sylwetka"], ["regularity", "Regularność"]];
+const progressTabs = [["stats", "Siła"], ["body", "Sylwetka"], ["regularity", "Regularność"], ["muscles", "Mięśnie"], ["records", "Rekordy"]];
 const displayNumber = value => Number(value || 0).toLocaleString("pl-PL", { maximumFractionDigits: 1 });
 const displayDate = value => value && /^\d{4}-\d{2}-\d{2}$/.test(String(value)) ? new Date(`${value}T12:00:00`).toLocaleDateString("pl-PL") : typeof value === "number" ? new Date(value).toLocaleDateString("pl-PL") : value || "—";
 function IconButton({ children, label, onClick }) {
@@ -249,6 +255,9 @@ export default function App() {
   const currentSetGoal = currentExercise?.targetSets ?? activeSession?.plan.targets?.[currentExercise?.id]?.sets ?? exercises.find(e => e.id === currentExercise?.id)?.sets;
   const historyExerciseId = currentExercise?.id;
   const exerciseSessions = useMemo(() => historyExerciseId == null ? [] : exerciseHistory(workouts, historyExerciseId), [workouts, historyExerciseId]);
+  const needsPerformanceHistory = ["stats","body","records","history"].includes(tab);
+  const performanceHistories = useMemo(() => needsPerformanceHistory ? exerciseHistoryIndex(workouts) : null,[workouts,needsPerformanceHistory]);
+  const performanceItems = useMemo(() => performanceHistories ? recordCatalog(workouts,exercises,performanceHistories) : [],[workouts,exercises,performanceHistories]);
   const previousExercise = exerciseSessions[0];
   const changeSession = transform => {
     try {
@@ -280,7 +289,7 @@ export default function App() {
       const exercise = session.exercises[activeExerciseIndex], row = exercise.sets[index];
       if (exercise.skipped) return session;
       if (!row || (revision && JSON.stringify(row) !== revision.expected)) throw new Error("Seria zmieniła się. Otwórz ją ponownie.");
-      const prepared = confirmationRow(exercise,revision ? {...row,...revision.values} : row);
+      const prepared = { ...confirmationRow(exercise,revision ? {...row,...revision.values} : row), confirmedAt:row.confirmedAt ?? now };
       if (!validSet(prepared)) throw new Error("Sprawdź obciążenie i liczbę powtórzeń.");
       const updated = confirmPlannedSeries({...exercise,sets:exercise.sets.map((set,i) => i === index ? prepared : set)},index,previousExercise?.sets || [],currentSetGoal);
       const next = { ...session, exercises: session.exercises.map((item,i) => i === activeExerciseIndex ? updated : item) };
@@ -303,8 +312,9 @@ export default function App() {
     event.preventDefault();
     if (photoBusy) return;
     if (!newExercise.name.trim()) { setExerciseError("Podaj nazwę ćwiczenia."); return; }
+    const trainingMetadata = readTrainingMetadata(new FormData(event.currentTarget));
     const saved = updateData(current => ({ ...current, exercises: [...current.exercises,
-      { ...newExercise, name: newExercise.name.trim(), id: Date.now(), sets: 3, reps: 10, rest: 90, color: "lime" }] }));
+      { ...newExercise, trainingMetadata, name: newExercise.name.trim(), id: Date.now(), sets: 3, reps: 10, rest: 90, color: "lime" }] }));
     if (!saved) { setExerciseError("Nie udało się zapisać. Zwolnij miejsce na urządzeniu lub usuń zdjęcie i spróbuj ponownie."); return; }
     setNewExercise({ name: "", category: "Klatka", equipment: "Hantle" });
     setModal(null);
@@ -340,7 +350,8 @@ export default function App() {
     if (!name) { setExerciseError("Podaj nazwę ćwiczenia."); return; }
     const rest = Number(form.get("rest")), weightStep = Number(form.get("weightStep"));
     if (!Number.isInteger(rest) || rest < 0 || rest > 3600 || !Number.isFinite(weightStep) || weightStep < .05 || weightStep > 100) {setExerciseError("Sprawdź długość przerwy i skok ciężaru.");return;}
-    const updated = { name, category: form.get("category"), equipment: form.get("equipment"), rest, weightStep, customPhoto: exerciseEditor.customPhoto };
+    const updated = { name, category: form.get("category"), equipment: form.get("equipment"), rest, weightStep, customPhoto: exerciseEditor.customPhoto,
+      ...(!isBuiltInExercise(exerciseEditor.id) ? { trainingMetadata:readTrainingMetadata(form) } : {}) };
     const saved = updateData(current => ({ ...current, exerciseNotes:{...current.exerciseNotes,[exerciseEditor.id]:String(form.get("note") || "").trim()}, exercises: current.exercises.map(exercise => exercise.id === exerciseEditor.id ? {...exercise,...updated} : exercise) }));
     if (!saved) { setExerciseError("Nie udało się zapisać. Zwolnij miejsce na urządzeniu lub usuń zdjęcie i spróbuj ponownie."); return; }
     setModal("rest-"+exerciseEditor.id);
@@ -439,7 +450,7 @@ export default function App() {
         {cloudHydrated && activeSession && tab !== "workout" && tab !== "home" && <button className="secondary-cta" onClick={() => openWorkout()}>Wznów rozpoczęty trening <ArrowRight size={16} /></button>}
         {(!supabase || cloudHydrated) && <>
         {trainingTabs.some(([id]) => id === tab) && <SectionNav label="Widoki treningu" options={trainingTabs} value={tab} onChange={setTab}/>}
-        {progressTabs.some(([id]) => id === tab) && <SectionNav label="Widoki progresu" options={progressTabs} value={tab} onChange={setTab}/>}
+        {progressTabs.some(([id]) => id === tab) && <div className="progress-subnav"><SectionNav label="Widoki progresu" options={progressTabs} value={tab} onChange={setTab}/></div>}
         {tab === "food" && <FoodPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} quickMeal={quickMeal} onQuickClose={() => setQuickMeal(false)} />}
         {tab === "reports" && <ReportsPage key={selectedReport || "reports"} data={data} today={today} selectedWorkout={selectedReport} />}
         {tab === "regularity" && <><div className="page-heading"><h1>Regularność</h1></div>
@@ -537,16 +548,21 @@ export default function App() {
             <PreviousWorkout key={currentExercise.id} session={previousExercise} matchingNumber={pendingSeries >= 0 && !currentExercise.skipped ? pendingSeries+1 : undefined} onHistory={() => setWorkoutPanel("strength")}/>
             <section className="current-exercise session-series" aria-label="Twoje serie">
               {currentExercise.skipped && <p className="session-skipped-banner" role="status">Ćwiczenie pominięte. Jego serie nie trafią do wyniku treningu.</p>}
-              <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets}
+              <ActiveSetEditor key={activeSession.id + ":" + currentExercise.id} exercise={currentExercise} targetSets={currentSetGoal} exerciseIndex={activeExerciseIndex} sessionId={activeSession.id} previous={previousExercise?.sets} history={exerciseSessions}
                 onPersist={updateData} onConfirm={toggleSet} restModule={restSeconds > 0 ? <CompactRest session={activeSession} seconds={restSeconds} exerciseName={currentExercise.name} onAction={changeRest} onSettings={() => setWorkoutPanel("timer")} /> : null} />
             </section>
 
           </div>
         )}
-        {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} onReport={openTrainingReport} summaryTotals={sessionTotals(summary)} today={today} selectedWorkout={selectedHistory} onSelectionHandled={() => setSelectedHistory(null)} />}
-        {tab === "stats" && <StrengthPage key={authUser?.id || "local"} exercises={exercises} workouts={workouts} favourites={data.exerciseFavourites} selected={statsExercise} onSelect={setStatsExercise} onWorkout={openHistoryWorkout} onPhoto={setStrengthPhoto}/>}
+        {tab === "history" && <WorkoutHistory key={authUser?.id || "local"} data={data} onPersist={updateData} summary={summary} onCloseSummary={() => setSummary(null)} onReport={openTrainingReport} summaryTotals={sessionTotals(summary)}
+          recordItems={performanceItems} today={today} selectedWorkout={selectedHistory} onSelectionHandled={() => setSelectedHistory(null)} />}
+        {tab === "stats" && <StrengthPage key={authUser?.id || "local"} exercises={exercises} workouts={workouts} favourites={data.exerciseFavourites} selected={statsExercise}
+          histories={performanceHistories} recordItems={performanceItems} onSelect={setStatsExercise} onWorkout={openHistoryWorkout} onPhoto={setStrengthPhoto}/>}
+        {tab === "muscles" && <MuscleMap key={authUser?.id || "local"} workouts={workouts} exercises={exercises}
+          preferredModel={data.bodyProfile?.model} today={today} onExercise={openStrength} onEditExercise={openExerciseEditor}/>}
+        {tab === "records" && <RecordCenter key={authUser?.id || "local"} items={performanceItems} today={today} onWorkout={openHistoryWorkout}/>}
         {tab === "settings" && <SettingsPage key={authUser?.id || "local"} data={data} user={authUser} cloud={Boolean(supabase)} syncStatus={syncStatus} syncConflict={syncConflict} onResolve={resolveConflict} conflictBackup={conflictBackup} onSync={retrySync} onSignOut={signOut} onPersist={updateData} onPreview={setThemePreview} onBack={() => setTab("home")} onProfile={() => setTab("body")} />}
-        {tab === "body" && <MeasurementsPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} owner={authUser?.id} />}
+        {tab === "body" && <MeasurementsPage key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} owner={authUser?.id} records={performanceItems}/>}
         </>}
       </main>
       {bodySetupOpen && cloudHydrated && <BodySetupWizard key={authUser?.id || "local"} data={data} today={today} onPersist={updateData} onClose={() => setBodySetupOpen(false)}/>}
@@ -599,7 +615,7 @@ export default function App() {
         </footer>
       </DialogSheet>}
       {["add", "replace", "parameters"].includes(workoutPanel) && activeSession && (currentExercise || workoutPanel === "add") && <SessionExerciseEditor
-        key={workoutPanel + activeSession.id + (currentExercise?.id ?? "empty")} mode={workoutPanel} favourites={data.exerciseFavourites} recent={recentExercises} session={activeSession} exercise={currentExercise || { name: "", sets: [], reps: 10, rest: 90 }} exercises={exercises}
+        key={workoutPanel + activeSession.id + (currentExercise?.id ?? "empty")} mode={workoutPanel} favourites={data.exerciseFavourites} recent={recentExercises} workouts={workouts} session={activeSession} exercise={currentExercise || { name: "", sets: [], reps: 10, rest: 90 }} exercises={exercises}
         onClose={() => setWorkoutPanel(null)} onApply={(selected, values, confirmed) => changeSession(session =>
           workoutPanel === "add" ? addSessionExercise(session, selected, values, workouts) : workoutPanel === "replace" ? replaceSessionExercise(session, activeExerciseIndex, selected, values, confirmed, workouts) : editSessionTargets(session, activeExerciseIndex, values))} />}
       {workoutPanel === "exercise" && currentExercise && <SessionExerciseMenu exercise={currentExercise} session={activeSession}
@@ -692,6 +708,7 @@ export default function App() {
             <div className="p2-grid"><label>Przerwa (sekundy)<input name="rest" type="number" inputMode="numeric" min="0" max="3600" required defaultValue={exerciseEditor.rest ?? 90}/></label>
             <label>Skok ciężaru (kg)<input name="weightStep" type="number" inputMode="decimal" min=".05" max="100" step="any" required defaultValue={exerciseEditor.weightStep ?? 2.5}/></label></div>
             <label>Stała notatka<textarea name="note" defaultValue={data.exerciseNotes?.[exerciseEditor.id] || ""}/></label>
+            {!isBuiltInExercise(exerciseEditor.id) && <ExerciseMetadataFields value={exerciseEditor.trainingMetadata}/>}
             <ExercisePhotoField value={exerciseEditor.customPhoto} onChange={customPhoto => setExerciseEditor(current => ({ ...current, customPhoto }))} onBusy={setPhotoBusy} />
             <details className="exercise-more-options"><summary>Więcej opcji</summary><button type="button" className="danger-action" onClick={() => { if (window.confirm("Usunąć ćwiczenie z bazy i planów? Zapisane treningi pozostaną w historii.")) deleteExercise(exerciseEditor.id); }}>Usuń ćwiczenie</button></details>
             {exerciseError && <p className="form-error" role="alert">{exerciseError}</p>}
@@ -707,6 +724,7 @@ export default function App() {
           );
           if (!exercise) return null;
           const history = exerciseHistory(workouts, exercise.id);
+          const records = recordCatalog(workouts,[exercise],new Map([[String(exercise.id),history]]))[0];
           const previous = history[0];
           return (
             <DialogSheet labelledBy="catalog-detail-title" onClose={() => setModal(null)} className="catalog-detail-sheet">
@@ -714,6 +732,7 @@ export default function App() {
               <div className="sheet-body">
                 <button type="button" className="catalog-detail-photo" aria-label="Powiększ zdjęcie" onClick={() => {setDetailPhoto(exercise);setModal(null);}}><ExerciseVisual exercise={exercise}/><Maximize2 size={18}/></button>
                 <section className="catalog-latest"><h3>Ostatnie wyniki</h3>{previous ? <><small>{displayDate(previous.date)}</small><SavedSeries session={previous}/></> : <p className="muted">Brak zapisanych treningów tego ćwiczenia.</p>}</section>
+                <ExerciseRecords item={records} excerpt/>
                 <button type="button" className="secondary-cta" onClick={() => openStrength(exercise.id)}>Historia i wykres <ChevronRight size={17}/></button>
                 <div className="catalog-detail-actions"><button type="button" className="text-button" aria-pressed={favourite(exercise.id)} onClick={() => toggleFavourite(exercise.id)}>{favourite(exercise.id) ? "Zapisane w ulubionych" : "Dodaj do ulubionych"}</button>
                 <button type="button" className="text-button" onClick={() => openExerciseEditor(exercise)}><Pencil size={16}/> Edytuj ćwiczenie i zdjęcie</button></div>
@@ -739,6 +758,7 @@ export default function App() {
           <label>Nazwa ćwiczenia<input value={newExercise.name} onChange={event => setNewExercise(current => ({ ...current, name: event.target.value }))} placeholder="np. Wznosy bokiem" required /></label>
           <label>Partia<select aria-label="Partia" value={newExercise.category} onChange={event => setNewExercise(current => ({ ...current, category: event.target.value }))}>{["Klatka", "Plecy", "Nogi", "Barki", "Biceps", "Triceps", "Brzuch"].map(item => <option key={item}>{item}</option>)}</select></label>
           <label>Sprzęt<select aria-label="Sprzęt" value={newExercise.equipment} onChange={event => setNewExercise(current => ({ ...current, equipment: event.target.value }))}>{["Hantle", "Sztanga", "Wyciąg", "Masa ciała", "Maszyna", "Suwnica Smitha"].map(item => <option key={item}>{item}</option>)}</select></label>
+          <ExerciseMetadataFields/>
           <details className="catalog-own-tools"><summary>Własne ćwiczenia i uzupełnianie bazy</summary>
             {exercises.filter(item => !defaultData.exercises.some(entry => String(entry.id) === String(item.id))).map(exercise => <button key={exercise.id} type="button" className="secondary-cta" onClick={() => openExerciseEditor(exercise)}><Pencil size={16}/>{exercise.name}</button>)}
             <button type="button" className="secondary-cta" onClick={() => {

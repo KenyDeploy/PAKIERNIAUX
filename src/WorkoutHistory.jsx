@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ChevronRight, Ellipsis, X } from "lucide-react";
+import { ChevronRight, Ellipsis, Trophy, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet.jsx";
 import { DraftDialogSheet } from "./DraftDialogSheet.jsx";
 import { seriesResultLabel } from "./workoutSession.js";
 import { durationForStats, durationLabel, formatWorkoutDuration, editWorkout, historyRows, withHistory } from "./workoutHistory.js";
 import { dateKey } from "./training.js";
+import { RecordRows } from "./RecordCenter.jsx";
 
 const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString("pl-PL");
 const format = value => Number(value || 0).toLocaleString("pl-PL", { maximumFractionDigits: 2 });
@@ -38,11 +39,15 @@ function EditHistory({ entry, onSave, onClose }) {
       {workout.exercises.map((exercise, exerciseIndex) => <fieldset className="history-edit-exercise" key={exercise.id}>
         <legend>{exercise.name}</legend>
         {values.exercises[exerciseIndex].map((row, index) => <div className="history-fields" key={exercise.sets[index].id ?? index}>
-          {[["weight", "Ciężar (kg)", 0], ["reps", "Powtórzenia", 1], ["rir", "RIR", 0]].map(([key, label, min]) => <label key={key}>{label}
+          {!row.removed && [["weight", "Ciężar (kg)", 0], ["reps", "Powtórzenia", 1], ["rir", "RIR", 0]].map(([key, label, min]) => <label key={key}>{label}
             <input type="number" step={key === "weight" ? "any" : "1"} min={min} max={key === "rir" ? 10 : undefined}
               required={key === "reps"} value={row[key]} aria-label={`${exercise.name}, seria ${index + 1}, ${label}`}
               onChange={event => change({ exercises: values.exercises.map((sets, ei) => ei !== exerciseIndex ? sets :
                 sets.map((set, si) => si !== index ? set : { ...set, [key]: event.target.value })) })} /></label>)}
+          <button type="button" className="history-series-remove" aria-pressed={Boolean(row.removed)} onClick={() =>
+            change({ exercises:values.exercises.map((sets, ei) => ei !== exerciseIndex ? sets :
+              sets.map((set,si) => si !== index ? set : {...set,removed:!set.removed})) })}>
+            {row.removed ? `Przywróć serię ${index+1}` : `Usuń serię ${index+1}`}</button>
         </div>)}
       </fieldset>)}
       {error && <p role="alert" className="form-error">{error}</p>}
@@ -51,7 +56,7 @@ function EditHistory({ entry, onSave, onClose }) {
   </>}</DraftDialogSheet>;
 }
 
-export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onReport, today, summaryTotals, selectedWorkout, onSelectionHandled }) {
+export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onReport, today, summaryTotals, selectedWorkout, onSelectionHandled, recordItems = [] }) {
   const [filter, setFilter] = useState("all");
   const [entry, setEntry] = useState(null);
   const [mode, setMode] = useState("details");
@@ -74,6 +79,7 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
   const monthVolume = data.workouts.filter(workout => dateKey(workout.completedAt).slice(0, 7) === today.slice(0, 7))
     .reduce((sum, workout) => sum + Number(workout.volume || 0), 0);
   const trash = data.workoutTrash || [];
+  const summaryRecords = summary ? recordItems.flatMap(item => item.events.filter(record => record.sessionId === summary.id)) : [];
   function open(row, next) { setError(""); setEntry(row); setMode(next); }
   function close() { setEntry(null); setError(""); }
   function save(updated) {
@@ -113,6 +119,8 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
       <div><small>Średni czas</small><b>{durations.length ? formatWorkoutDuration(durations.reduce((sum,value) => sum + value,0) / durations.length) : "—"}</b></div>
     </div>
     {summary && <section className="card workout-summary"><h2>Trening zapisany</h2><p>{format(summaryTotals.volume)} kg · {summaryTotals.sets} serii · {summaryTotals.reps} powtórzeń · {durationLabel(summary)}</p>
+      {summaryRecords.length > 0 && <section className="workout-records performance-details"><h3><Trophy size={18}/> Nowe rekordy ({summaryRecords.length})</h3>
+        <RecordRows records={summaryRecords} showExercise/></section>}
       {onReport && <button className="primary-cta" type="button" onClick={() => onReport(summary.id)}>Otwórz raport treningowy</button>}
       <button type="button" className="back-link" onClick={onCloseSummary}>Zamknij podsumowanie</button></section>}
     <div className="p2-segments" role="group" aria-label="Filtr historii">{[["all", "Wszystkie"], ["results", "Z wynikami"], ["manual", "Ręczne"]].map(([value, name]) =>

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Activity, Copy, Download, Dumbbell, Ruler, Share, Utensils } from "lucide-react";
 import { SectionNav } from "./SectionNav.jsx";
 import { downloadText, reportData, reportMarkdown } from "./reports.js";
@@ -13,8 +13,8 @@ export function ReportsPage({ data, today, selectedWorkout }) {
   const [final, setFinal] = useState(false);
   const [message, setMessage] = useState("");
   const [showText, setShowText] = useState(false);
-  const result = reportData(data, { kind, day, workoutId, final });
-  const markdown = reportMarkdown(result);
+  const result = useMemo(() => reportData(data,{ kind,day,workoutId,final }),[data,kind,day,workoutId,final]);
+  const markdown = useMemo(() => reportMarkdown(result),[result]);
   const setCount = result.sessions.reduce((total,row) => total + row.exercises.reduce((count,exercise) => count + exercise.sets.length,0),0);
   const filename = `pakiernia-${kind}-${result.from}`;
   async function copy() {

@@ -1,4 +1,5 @@
-import { dateKey, number, planName, volume } from "./training.js";
+import { dateKey, number, planName } from "./training.js";
+import { performedSet } from "./exerciseHistory.js";
 
 export const MAX_WORKOUT_SECONDS = 6 * 60 * 60;
 export const durationForStats = workout => {
@@ -51,19 +52,22 @@ export function editWorkout(previous, values) {
   }
   const exercises = previous.exercises.map((exercise, exerciseIndex) => ({
     ...exercise,
-    sets: exercise.sets.map((set, index) => {
-      const { weight, reps, rir } = values.exercises[exerciseIndex][index];
+    sets: exercise.sets.flatMap((set, index) => {
+      const { weight, reps, rir, removed } = values.exercises[exerciseIndex][index];
+      if (removed) return [];
       const load = String(weight ?? "").trim() ? number(weight) : null;
       const repetitions = number(reps);
       const reserve = String(rir ?? "").trim() ? number(rir) : null;
       if ((load !== null && (!Number.isFinite(load) || load < 0)) || !Number.isInteger(repetitions) || repetitions < 1
         || (reserve !== null && (!Number.isInteger(reserve) || reserve < 0 || reserve > 10))) throw new Error("Sprawdź ciężar, powtórzenia i RIR.");
-      return { ...set, weight: load, reps: repetitions, rir: reserve };
+      return [{ ...set, weight: load, reps: repetitions, rir: reserve, seriesNumber:set.seriesNumber ?? index+1 }];
     }),
   }));
+  const recorded = exercises.flatMap(exercise => exercise.skipped ? [] : exercise.sets.map(performedSet).filter(Boolean));
+  if (!recorded.length) throw new Error("Zachowaj przynajmniej jedną zatwierdzoną serię lub usuń cały trening w Historii.");
   const completedAt = completed.getTime();
   return { ...previous, exercises, completedAt, startedAt: completedAt - (durationSeconds ?? 0) * 1000,
     durationSeconds, durationStatus: values.preserveTime ? previous.durationStatus : durationSeconds == null ? "missing" : "verified",
     rawDurationSeconds: previous.rawDurationSeconds ?? previous.durationSeconds,
-    note: values.note.trim(), volume: exercises.reduce((sum, exercise) => sum + volume(exercise.sets), 0) };
+    note: values.note.trim(), volume: recorded.reduce((sum,set) => sum + (set.weight ?? 0) * set.reps,0) };
 }

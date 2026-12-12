@@ -34,14 +34,14 @@ function freshExercise(session, exercise, values, workouts = []) {
 }
 
 export function addSessionExercise(session, exercise, values, workouts) {
-  if (session.exercises.some(e => e.id === exercise.id)) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz je z menu lub dodaj kolejną serię.");
+  if (session.exercises.some(e => String(e.id) === String(exercise.id))) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz je z menu lub dodaj kolejną serię.");
   return rebuild(session, [...session.exercises, freshExercise(session, exercise, values, workouts)], session.exercises.length);
 }
 
 export function replaceSessionExercise(session, index, exercise, values, confirmed = false, workouts) {
   const current = session.exercises[index];
   if (!current) throw new Error("Nie znaleziono ćwiczenia w rozpoczętym treningu.");
-  if (session.exercises.some(e => e.id === exercise.id)) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz inne.");
+  if (session.exercises.some(e => String(e.id) === String(exercise.id))) throw new Error("To ćwiczenie jest już w tym treningu. Wybierz inne.");
   if (hasSessionSets(current) && !confirmed) throw new Error("Potwierdź zamianę ćwiczenia.");
   const replacement = { ...freshExercise(session, exercise, values, workouts), swapFrom: current.name };
   if (current.sets.some(row => row.completed)) {

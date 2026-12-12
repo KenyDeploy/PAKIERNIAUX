@@ -1,19 +1,24 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ArrowLeft, Check, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet";
 import { ExerciseFilters, matchesExercise } from "./ExerciseFilters.jsx";
 import { ExerciseCatalogList } from "./ExerciseCatalogList.jsx";
 import { ExerciseThumb } from "./ExerciseThumb.jsx";
 import { hasSessionSets, sessionTargets } from "./sessionActions.js";
+import { exerciseMetadata, replacementOptions } from "./exerciseMetadata.js";
 import "./ExerciseSessionPanels.css";
 
-export function SessionExerciseEditor({ mode, session, exercise, exercises, favourites, recent, onClose, onApply }) {
+export function SessionExerciseEditor({ mode, session, exercise, exercises, favourites, recent, workouts = [], onClose, onApply }) {
   const [selected, setSelected] = useState(mode === "parameters" ? exercise : null);
   const [filters,setFilters] = useState({ query: "", scope: "all" });
   const [values, setValues] = useState({ sets: exercise.targetSets ?? exercise.sets.length, reps: exercise.reps, rest: exercise.rest ?? 90 });
   const [confirmed, setConfirmed] = useState(false);
   const [error, setError] = useState("");
-  const filtered = exercises.filter(item => matchesExercise(item,filters,favourites,recent));
+  const filtered = useMemo(() => exercises.filter(item => matchesExercise(item,filters,favourites,recent)),[exercises,filters,favourites,recent]);
+  const inSession = useMemo(() => new Set(session.exercises.map(row => String(row.id))),[session.exercises]);
+  const recommendations = useMemo(() => mode === "replace"
+    ? replacementOptions(exercise,filtered.filter(item => !inSession.has(String(item.id))),workouts,favourites)
+    : [],[mode,exercise,filtered,inSession,workouts,favourites]);
   const needsConfirmation = mode === "replace" && hasSessionSets(exercise);
   const choose = entry => {
     setSelected(entry); setValues({ sets: Number(entry.sets) || 3, reps: Number(entry.reps) || 10, rest: entry.rest ?? 90 }); setError(""); setConfirmed(false);
@@ -36,7 +41,12 @@ export function SessionExerciseEditor({ mode, session, exercise, exercises, favo
       {mode === "replace" && <div className="session-current-exercise"><small>Zastępowane ćwiczenie</small><b>{exercise.name}</b></div>}
       {!selected ? <>
         <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do sesji" scopeLabel="Zakres katalogu sesji" secondary/>
-        <div className="session-exercise-picker"><ExerciseCatalogList exercises={filtered} onChoose={choose} action="Wybierz" isUnavailable={entry => session.exercises.some(row => row.id===entry.id)}/></div>
+        {mode === "replace" && <section className="replacement-options"><h3>Dopasowane zamienniki</h3>
+          {recommendations.length ? recommendations.map(item => <button type="button" className="replacement-row" aria-label={`Proponowany zamiennik: ${item.exercise.name}`}
+            key={item.exercise.id} onClick={() => choose(item.exercise)}><ExerciseThumb exercise={item.exercise} decorative/>
+            <span><b>{item.exercise.name}</b><small>{item.exercise.equipment} · {item.reason}</small>{item.last && <small>Ostatnio · {item.last}</small>}</span></button>)
+            : <p className="muted">{exerciseMetadata(exercise) ? "Brak dopasowań w wybranych filtrach." : "Uzupełnij mięśnie i wzorzec tego ćwiczenia, aby zobaczyć dopasowania."}</p>}</section>}
+        <div className="session-exercise-picker"><ExerciseCatalogList exercises={filtered} onChoose={choose} action="Wybierz" isUnavailable={entry => inSession.has(String(entry.id))}/></div>
       </> : <>
         {mode !== "parameters" && <button type="button" className="workout-menu-action" onClick={() => { setSelected(null); setConfirmed(false); }}><ArrowLeft size={20} /> Wybierz inne ćwiczenie</button>}
         <div className="session-selected"><ExerciseThumb exercise={selected} decorative/><h3>{selected.name}</h3></div>
