@@ -1,4 +1,16 @@
-# Status Pakierni 2.0
+# Status Pakierni
+
+## Pakiernia 2.1.0 Performance Update
+
+Gałąź `codex/pakiernia-2-1` wywodzi się z produkcyjnego tagu `v2.0.0` i commita `9a990b2`. Pięć nowych funkcji korzysta z istniejących danych konta.
+
+- Aktywny trening porównuje zatwierdzoną serię z odpowiednim rzeczywistym wierszem poprzedniego treningu. Wskazuje brak odpowiednika i pokazuje RIR oraz różnicę objętości, gdy znane są oba obciążenia.
+- Mapa mięśni i zamienniki korzystają ze wspólnych metadanych 72 ćwiczeń. Pola własnych ćwiczeń zapisują się w istniejącym snapshocie konta. Prywatne zdjęcia i oryginalne atlasy pozostają w dotychczasowych ścieżkach.
+- Analiza sylwetki korzysta z zapisanych pomiarów, posiłków i sesji. Średnia 7-dniowa używa co najmniej dwóch faktycznych pomiarów. Raport GPT zawiera zagregowane dane analizy, rekordy i zaangażowanie mięśni.
+- Rekordy są wyliczane z historii, bez oddzielnej tabeli i bez przyznawania dodatkowego XP. Rekordy serii w aktywnej sesji są prowizoryczne; objętość całej sesji liczy się po jej zapisaniu. Edycja, usunięcie i przywrócenie aktualizują wyniki według źródła.
+- Nowe pola są opcjonalne. Wydanie korzysta z dotychczasowej synchronizacji rewizyjnej Supabase i nie wymaga migracji SQL.
+
+Główne próby uruchamiają `npm test`, `tests/performance-update.mjs` i `tests/pwa-update.mjs`. Buildy porównawcze oraz zrzuty odbiorowe są przygotowywane poza repozytorium. Procedura publikacji i cofnięcia jest w [dokumentacji wydania](docs/PAKIERNIA_2_RELEASE.md#pakiernia-210).
 
 Gałąź robocza `codex/pakiernia-2-lite`. Graphite Teal Lite stosuje dwa wzorce użytkownika do ekranu Dziś i sesji oraz wspólne powierzchnie, odstępy i separatory do pozostałych modułów. Punktem wyjścia jest `791395c`. Zweryfikowany bundle przed zmianą zapisano w katalogu roboczym poza repozytorium.
 

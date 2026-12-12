@@ -43,7 +43,7 @@ export function SessionExerciseEditor({ mode, session, exercise, exercises, favo
         <ExerciseFilters exercises={exercises} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj ćwiczenia do sesji" scopeLabel="Zakres katalogu sesji" secondary/>
         {mode === "replace" && <section className="replacement-options"><h3>Dopasowane zamienniki</h3>
           {recommendations.length ? recommendations.map(item => <button type="button" className="replacement-row" aria-label={`Proponowany zamiennik: ${item.exercise.name}`}
-            key={item.exercise.id} onClick={() => choose(item.exercise)}><ExerciseThumb exercise={item.exercise} decorative/>
+            key={item.exercise.id} onClick={() => choose(item.exercise)}><ExerciseThumb exercise={item.exercise} decorative eager/>
             <span><b>{item.exercise.name}</b><small>{item.exercise.equipment} · {item.reason}</small>{item.last && <small>Ostatnio · {item.last}</small>}</span></button>)
             : <p className="muted">{exerciseMetadata(exercise) ? "Brak dopasowań w wybranych filtrach." : "Uzupełnij mięśnie i wzorzec tego ćwiczenia, aby zobaczyć dopasowania."}</p>}</section>}
         <div className="session-exercise-picker"><ExerciseCatalogList exercises={filtered} onChoose={choose} action="Wybierz" isUnavailable={entry => inSession.has(String(entry.id))}/></div>

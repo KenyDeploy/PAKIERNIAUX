@@ -53,8 +53,8 @@
 .muscle-result { display:grid; gap:10px; padding:13px; border:1px solid var(--line); border-radius:16px; min-width:0; }
 .replacement-options { margin-block:12px; }
 .replacement-options h3 { margin:0 0 4px; }
-.replacement-row { width:100%; text-align:start; display:grid; grid-template-columns:64px minmax(0,1fr); gap:10px; align-items:center; min-height:62px; padding:6px 2px; color:var(--text); background:transparent; border-bottom:1px solid var(--line); }
-.replacement-row .exercise-thumb { width:64px; height:50px; }
+.replacement-row { width:100%; text-align:start; display:grid; grid-template-columns:64px minmax(0,1fr); gap:10px; align-items:center; min-height:62px; padding:6px 2px; color:var(--text); background:transparent; border:0; border-radius:0; border-bottom:1px solid var(--line); }
+.replacement-row .p2-exercise-thumb { width:64px; height:50px; }
 .replacement-row > span { min-width:0; display:grid; gap:2px; }
 .series-live-summary { margin:2px 10px 8px; min-height:18px; }
 .series-performance { display:flex; align-items:baseline; gap:4px 8px; flex-wrap:wrap; width:100%; }

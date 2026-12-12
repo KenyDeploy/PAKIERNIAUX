@@ -1,5 +1,17 @@
 # Pakiernia 2.0.0 Graphite Teal Lite
 
+## Pakiernia 2.1.0
+
+Kod bazowy to [tag `v2.0.0`](https://github.com/KenyDeploy/PAKIERNIAUX/tree/v2.0.0) oraz commit `9a990b2d5fbcfe9442049b1244a4a815f7b7b341`. Punkt powrotu w Vercel to [wdrożenie `dpl_BCBDa6THo3HFG1r3HZFSxV4Dzu2h`](https://vercel.com/keny-dev/pakierniaux/BCBDa6THo3HFG1r3HZFSxV4Dzu2h). Plik `PAKIERNIAUX-v2.0.0-before-2.1.bundle` zawiera pełną historię Git.
+
+1. Zbuduj 2.1.0 w istniejącym projekcie `keny-dev/pakierniaux`. Przed przypisaniem domeny sprawdź stan `READY`, właściwy commit `main`, konfigurację Supabase i wersję powłoki w `sw.js`.
+2. Sprawdź logowanie i synchronizację na odrębnym koncie testowym. Pozostaw obecny schemat i granty Supabase. Rekordy, mapa oraz analiza są projekcjami istniejących danych. Nowe właściwości w snapshocie, w tym `trainingMetadata` i `confirmedAt`, są opcjonalne.
+3. Na stałej domenie potwierdź wersję `2.1.0`, odczyt danych konta oraz nagłówki pamięci podręcznej manifestu i service workera.
+
+W razie krytycznej regresji użyj [Instant Rollback](https://vercel.com/docs/instant-rollback) i wybierz wskazane wdrożenie 2.0.0. Zweryfikuj domenę, logowanie i synchronizację. Oba wydania korzystają z tej samej funkcji `pakiernia_save`; cofnięcie aplikacji nie wymaga cofania bazy. Po zapisaniu treningu zamknij wszystkie karty Pakierni i okno PWA, a następnie otwórz aplikację online, aby aktywować właściwą wersję pamięci podręcznej. Zachowaj lokalny cache, dopóki oczekujące zapisy nie zostaną zsynchronizowane.
+
+## Archiwum procedury 2.0.0
+
 Produkcja działa pod adresem [pakierniaux.vercel.app](https://pakierniaux.vercel.app/) w istniejącym projekcie Vercel `keny-dev/pakierniaux`. Projekt Supabase Pakiernia ma identyfikator `tilajhubcuvibkwqxfpy`. Build produkcyjny wymaga adresu tego projektu i publicznego klucza klienta. Preview pozostaje izolowany w trybie urządzenia.
 
 ## Punkt powrotu

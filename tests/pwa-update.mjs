@@ -8,6 +8,10 @@ import { setTimeout as wait } from "node:timers/promises";
 
 const roots = process.argv.slice(2).map(value => resolve(value));
 assert.equal(roots.length,2,"Podaj katalogi dwóch rzeczywistych buildów: poprzedni i obecny.");
+const releaseWorker = await readFile(join(roots[1],"sw.js"),"utf8");
+const cacheVersion = releaseWorker.match(/const CACHE = "pakiernia-shell-" \+ "([^|]+)/)?.[1];
+assert.match(cacheVersion || "",/^\d+\.\d+\.\d+$/);
+const expectedCache = `pakiernia-shell-${cacheVersion}|`;
 const types = {".html":"text/html",".js":"application/javascript",".css":"text/css",".webp":"image/webp",".svg":"image/svg+xml",".webmanifest":"application/manifest+json"};
 let root = roots[0];
 let networkAvailable = true;
@@ -58,12 +62,12 @@ try {
   for (let attempt = 0; attempt < 4; attempt++) {
     await wait(300);
     await next.goto(url);
-    const updated = await next.evaluate(async () => {
+    const updated = await next.evaluate(async expected => {
       const registration = await navigator.serviceWorker.getRegistration();
       const shellCaches = (await caches.keys()).filter(name => name.startsWith("pakiernia-shell-"));
       return registration?.active?.state === "activated" && !registration.waiting &&
-        shellCaches.length === 1 && shellCaches[0].startsWith("pakiernia-shell-2.0.0|");
-    });
+        shellCaches.length === 1 && shellCaches[0].startsWith(expected);
+    },expectedCache);
     if (updated) break;
     assert.ok(attempt < 3, "The new worker must activate and clear the previous shell after the app closes.");
     // Releasing the client gives the waiting worker another chance to activate.
@@ -76,7 +80,7 @@ try {
   assert.equal(restored.exercises[0].sets[0].reps,"9");
   await next.waitForFunction(() => Boolean(navigator.serviceWorker.controller));
   assert.equal(await next.evaluate(() => (navigator.serviceWorker.getRegistration()).then(registration => registration.updateViaCache)), "none");
-  assert.equal(await next.evaluate(async () => (await caches.keys()).filter(name => name.startsWith("pakiernia-shell-2.0.0|")).length), 1);
+  assert.equal(await next.evaluate(async expected => (await caches.keys()).filter(name => name.startsWith(expected)).length,expectedCache), 1);
   const onlineAppModule = await next.locator("script[type=module][src]").getAttribute("src");
   networkAvailable = false;
   await next.reload();

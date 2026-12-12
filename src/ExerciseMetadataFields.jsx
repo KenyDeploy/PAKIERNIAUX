@@ -1,8 +1,8 @@
-import { exerciseKinds, muscles, movements } from "./exerciseMetadata.js";
+import { exerciseKinds, exerciseMetadata, muscles, movements } from "./exerciseMetadata.js";
 
 export function ExerciseMetadataFields({ value }) {
   return <details className="performance-details">
-    <summary>Mięśnie i wzorzec ruchu {value ? "" : "· nieuzupełnione"}</summary>
+    <summary>Mięśnie i wzorzec ruchu {exerciseMetadata({trainingMetadata:value}) ? "" : "· nieuzupełnione"}</summary>
     <label>Wzorzec ruchu<select name="trainingMovement" defaultValue={value?.movement ?? ""}><option value="">Nieuzupełniony</option>
       {Object.entries(movements).map(([id,label]) => <option value={id} key={id}>{label}</option>)}</select></label>
     <label>Rodzaj ćwiczenia<select name="trainingKind" defaultValue={value?.kind ?? ""}><option value="">Nieuzupełniony</option>
