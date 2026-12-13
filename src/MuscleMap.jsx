@@ -42,18 +42,21 @@ export function MuscleMap({ workouts, exercises, today, preferredModel, onExerci
   const [range,setRange] = useState("30");
   const [view,setView] = useState("front");
   const [model,setModel] = useState(preferredModel === "male" || preferredModel === "female" ? preferredModel : "neutral");
-  const [selected,setSelected] = useState("chest");
+  const [choice,setSelected] = useState(null);
   const { totals, unknown } = useMemo(() => muscleActivity(workouts,exercises,rangeStart(range,today),today),[workouts,exercises,range,today]);
+  const ranked=Object.keys(regions[view]).sort((a,b)=>totals.get(b).direct-totals.get(a).direct||totals.get(b).assist-totals.get(a).assist);
+  const selected=choice||ranked[0];
   const current = totals.get(selected) || neutralStats;
   const chooseView = next => {
     setView(next);
-    if (!regions[next][selected]) setSelected(next === "front" ? "chest" : "upperBack");
+    if (!regions[next][selected]) setSelected(null);
   };
   return <section className="performance-panel muscle-map" aria-labelledby="muscle-map-title">
-    <div className="p2-heading"><h1 id="muscle-map-title">Mapa mięśni</h1></div>
+    <div className="visually-hidden"><h1 id="muscle-map-title">Mapa mięśni</h1></div>
     <SectionNav label="Okres mapy mięśni" options={rangeOptions} value={range} onChange={setRange}/>
     <div className="muscle-controls"><SectionNav label="Strona sylwetki" options={[["front","Przód"],["back","Tył"]]} value={view} onChange={chooseView}/>
       <select aria-label="Model mapy mięśni" value={model} onChange={event => setModel(event.target.value)}><option value="neutral">Neutralny</option><option value="male">Męski</option><option value="female">Kobiecy</option></select></div>
+    <div className="muscle-snapshot">
     {model !== "neutral" && <div className="muscle-figure">
       <img alt="" width="1024" height="1536" src={bodyModelRegistry[model][view]}/>
       <svg viewBox="0 0 1024 1536" aria-label="Wybierz obszar na sylwetce">
@@ -70,6 +73,8 @@ export function MuscleMap({ workouts, exercises, today, preferredModel, onExerci
         })}
       </svg>
     </div>}
+    <div className="body-values">{ranked.map(key=><button key={key} aria-pressed={selected===key} onClick={()=>setSelected(key)}>
+      <small>{muscles[key]}</small><b>{totals.get(key).direct} serii</b></button>)}</div></div>
     <ul className="muscle-legend" aria-label="Legenda intensywności">
       {["0","1–4","5–9","10+"].map((label,level) => <li key={label}><i data-level={level}/>{label}</li>)}
       <li><i data-level={2} data-assist="true"/>Pomocniczo</li>

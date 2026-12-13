@@ -31,8 +31,13 @@ export function SettingsPage({data,user,cloud,syncStatus,syncConflict,onResolve,
           onKeyDown={event=>{if(event.key==="Enter") event.currentTarget.blur();}}
           onBlur={event=>{const name=event.target.value.trim();if(name!==(data.preferences?.nickname || "")) savePreference("nickname",name);}}/>
       </label>
+      <details className="settings-field"><summary>Dostosuj pulpit</summary>
+        {Object.entries({weight:"Masa ciała",food:"Jedzenie",strength:"Wynik siłowy",water:"Woda"}).map(([key,title])=>
+          <label key={key} className="settings-switch"><strong>{title}</strong><input type="checkbox" checked={data.preferences?.widgets?.[key]!==false}
+            onChange={event=>savePreference("widgets",{...data.preferences?.widgets,[key]:event.target.checked})}/></label>)}
+      </details>
       <div className="setting-week"><div><strong>Treningi w tygodniu</strong><small>Cel wyświetlany na ekranie Dziś</small></div><div className="setting-stepper" role="group" aria-label="Treningi w tygodniu"><button type="button" aria-label="Zmniejsz cel tygodnia" disabled={(data.preferences?.weeklyGoal ?? 3) <= 1} onClick={() => savePreference("weeklyGoal",(data.preferences?.weeklyGoal ?? 3)-1)}>−</button><output>{data.preferences?.weeklyGoal ?? 3}</output><button type="button" aria-label="Zwiększ cel tygodnia" disabled={(data.preferences?.weeklyGoal ?? 3) >= 7} onClick={() => savePreference("weeklyGoal",(data.preferences?.weeklyGoal ?? 3)+1)}>+</button></div></div>
-      <section className="settings-field"><h3>Zdjęcia w aktywnym treningu</h3><SectionNav label="Zdjęcia w aktywnym treningu" options={[["compact","Kompaktowe"],["large","Duże"],["hidden","Ukryte"]]} value={data.preferences?.exercisePhotoSize || (draft==="light"?"large":"compact")} onChange={size => savePreference("exercisePhotoSize",size)}/></section>
+      <section className="settings-field"><h3>Zdjęcia w aktywnym treningu</h3><SectionNav label="Zdjęcia w aktywnym treningu" options={[["compact","Kompaktowe"],["large","Duże"],["hidden","Ukryte"]]} value={data.preferences?.exercisePhotoSize || "compact"} onChange={size => savePreference("exercisePhotoSize",size)}/></section>
       <label className="settings-switch"><span><strong>Sygnał końca przerwy</strong><small>Dźwięk lub wibracja przy otwartej aplikacji, jeśli urządzenie je obsługuje. Zawsze dostępny jest komunikat.</small></span><input type="checkbox" checked={Boolean(data.preferences?.restSignal)} onChange={event => savePreference("restSignal",event.target.checked)}/></label>
     </section>
     <section className="settings-section"><h2><Palette size={19}/>Wygląd</h2>

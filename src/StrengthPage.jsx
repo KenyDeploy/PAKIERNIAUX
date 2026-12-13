@@ -84,7 +84,7 @@ function RecentTrend({ exercise, sessions, open }) {
   const unit = best ? "kg" : "powt.";
   const delta = points.length>1 ? points.at(-1).value - points.at(-2).value : null;
   return <article className="s2-card recent-trend">
-    <button type="button" onClick={open}>{exercise.name}<ChevronRight size={19}/></button>
+    <button type="button" onClick={open}><ExerciseThumb exercise={exercise} decorative/><span>{exercise.name}</span><ChevronRight size={19}/></button>
     <div className="trend-metric">
       {points.length>0 && <strong>{format(points.at(-1).value)} {unit}</strong>}
       {delta!=null && <span data-positive={delta>0} title="Zmiana względem poprzedniego wyniku">{delta>0?"+":""}{format(delta)} {unit}</span>}
@@ -94,6 +94,12 @@ function RecentTrend({ exercise, sessions, open }) {
     </div>
     <small>{best ? "Największy ciężar przy "+best.reps+" powt." : "Najwięcej powtórzeń w serii"}</small>
     <ChartResult key={range} points={points} unit={unit}/>
+    <div className="trend-history"><button onClick={open}><b>Ostatnie serie</b><span>Wszystkie ›</span></button>
+      {sessions.slice(0,2).map(row=><button key={row.sessionId} onClick={open}>
+        <small>{new Date(row.date).toLocaleDateString("pl-PL",{day:"numeric",month:"short"})}</small>
+        <span>{row.sets.map((set,i)=><b key={i}>{historySetLabel(set)}</b>)}</span>
+      </button>)}
+    </div>
   </article>;
 }
 
@@ -140,11 +146,11 @@ export function StrengthPage({ light, exercises, workouts, favourites, selected,
     </button>;
   }
   return <div className="strength-page">
-    {(!light || chosen) && <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>}
+    {chosen && <div className="page-heading p2-heading"><h1>Siła</h1>{chosen && <button type="button" onClick={() => onSelect("")}><ArrowLeft size={17}/> Lista</button>}</div>}
     {chosen ? <StrengthDetail key={chosen.id} exercise={chosen} sessions={histories.get(String(chosen.id)) || []}
       recordItem={recordItems?.find(item => String(item.exercise.id) === String(chosen.id))} onWorkout={onWorkout} onPhoto={onPhoto}/> : <>
       <ExerciseFilters exercises={catalog} filters={filters} onChange={(key,value) => setFilters(current => ({...current,[key]:value}))} searchLabel="Szukaj wyników ćwiczenia" scopeLabel="Zakres wyników" compact secondary/>
-      {light && !filters.query && withResults.length>0 && <RecentTrend key={withResults[0].id} exercise={withResults[0]} sessions={histories.get(String(withResults[0].id))} open={()=>select(withResults[0].id)}/>}
+      {!filters.query && withResults.length>0 && <RecentTrend key={withResults[0].id} exercise={withResults[0]} sessions={histories.get(String(withResults[0].id))} open={()=>select(withResults[0].id)}/>}
       <section className="strength-results"><h2>{light ? "Ostatnie wyniki" : <><Dumbbell size={19}/> Wyniki ćwiczeń</>}</h2>{withResults.length ? withResults.map(row) : <p className="empty-state">{found.length ? "W tym widoku nie ma jeszcze zapisanych wyników." : "Nie znaleziono pasujących ćwiczeń."}</p>}</section>
       {without.length > 0 && <details className="s2-card strength-catalog" open={showEmpty || Boolean(filters.query)} onToggle={event => { if (!filters.query) setShowEmpty(event.currentTarget.open); }}><summary>Ćwiczenia bez wyników ({without.length})</summary>{(showEmpty || filters.query) && <div>{without.map(row)}</div>}</details>}
       <details className="s2-card strength-catalog" onToggle={event => setShowVolume(event.currentTarget.open)}>

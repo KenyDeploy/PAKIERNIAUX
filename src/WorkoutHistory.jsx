@@ -112,12 +112,13 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
     })) setError("Nie udało się przywrócić wpisu.");
   }
   return <>
-    <div className="page-heading"><h1>Historia</h1></div>
+    <details className="history-stats"><summary>Statystyki treningów</summary>
     <div className="history-summary">
       <div><small>Treningi</small><b data-testid="history-training-count">{historyRows(data.workouts, manual, "all").length}</b></div>
       <div><small>Objętość w miesiącu</small><b>{format(monthVolume)} kg</b></div>
       <div><small>Średni czas</small><b>{durations.length ? formatWorkoutDuration(durations.reduce((sum,value) => sum + value,0) / durations.length) : "—"}</b></div>
     </div>
+    </details>
     {summary && <section className="card workout-summary"><h2>Trening zapisany</h2><p>{format(summaryTotals.volume)} kg · {summaryTotals.sets} serii · {summaryTotals.reps} powtórzeń · {durationLabel(summary)}</p>
       {summaryRecords.length > 0 && <section className="workout-records performance-details"><h3><Trophy size={18}/> Nowe rekordy ({summaryRecords.length})</h3>
         <RecordRows records={summaryRecords} showExercise/></section>}
@@ -134,7 +135,7 @@ export function WorkoutHistory({ data, onPersist, summary, onCloseSummary, onRep
       </div>
       {row.workout && <strong className="history-entry-volume">{format(row.workout.volume)} kg</strong>}
       <button type="button" className="icon-button history-options" aria-label={`Opcje wpisu ${dateLabel(row.date)}`} onClick={() => open(row, "details")}><Ellipsis size={20} /></button>
-      {row.workout && <details className="session-details"><summary>{row.workout.exercises.map(exercise => exercise.name).join(" · ")}</summary>{row.workout.exercises.map(exercise =>
+      {row.workout && <details className="session-details"><summary>{row.workout.exercises.length} ćw. · Pokaż serie</summary>{row.workout.exercises.map(exercise =>
         <div key={exercise.id}><b>{exercise.name}</b><p>{exercise.sets.map(set => seriesResultLabel(exercise, set)).join(" · ")}</p></div>)}</details>}
     </article>)}</div>
     {!!data.legacyAttendanceDays?.length && <details className="card"><summary>Starsze dni treningowe</summary>

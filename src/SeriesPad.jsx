@@ -4,7 +4,7 @@ import { DialogSheet } from "./DialogSheet.jsx";
 
 // Draft edits follow exactly the same save path as a hardware keyboard.
 // Selecting a field prepares replacement. Backspace always removes one digit.
-export function SeriesPad({ initial, row, number, weightLabel, onChange, onClose, error }) {
+export function SeriesPad({ initial, row, number, weightLabel, onChange, onClose, onSave, action, error }) {
   const [field,setField] = useState(initial);
   const [replace,setReplace] = useState(true);
   function choose(key) { setField(key); setReplace(true); }
@@ -34,6 +34,6 @@ export function SeriesPad({ initial, row, number, weightLabel, onChange, onClose
           {key==="delete"?<Delete size={22}/>:key}
         </button>)}</div>
     </div>
-    <footer className="sheet-footer"><button type="button" className="primary-cta" onClick={onClose}><Check size={19}/>Gotowe</button></footer>
+    <footer className="sheet-footer"><button type="button" className="primary-cta" onClick={onSave}><Check size={19}/>{action}</button></footer>
   </DialogSheet>;
 }

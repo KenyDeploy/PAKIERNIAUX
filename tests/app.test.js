@@ -18,21 +18,21 @@ test('UI saves real sets, restores a draft, updates history, chart and body chan
     const button = name => [...container.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label') || b.textContent.trim())===name);
     const click = async name => {const b=button(name);assert.ok(b,`Missing button: ${name}`);await act(()=>b.click());};
     const input = async (selector,value) => {const el=container.querySelector(selector);assert.ok(el,selector);await act(()=>{const set=Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype,'value').set;set.call(el,value);el.dispatchEvent(new window.Event('input',{bubbles:true}));el.dispatchEvent(new window.Event('change',{bubbles:true}));});};
-    // CTA includes subtitle, so use its class to start.
-    await act(()=>container.querySelector('.primary-cta').click());
+    await click('Rozpocznij trening');
     await input('[aria-label="Ciężar serii 1"]','22,5');
     await input('[aria-label="Powtórzenia serii 1"]','8');
     await click('Zatwierdź serię 1');
-    assert.equal(container.querySelectorAll('.set-row').length,1);
+    assert.equal(container.querySelectorAll('.counters').length,1);
     let data=JSON.parse(localStorage.getItem('pakiernia.v2.local')).data;
     assert.equal(data.activeSession.exercises[0].sets[0].weight,'22,5');
     assert.equal(data.activeSession.exercises[0].sets[0].completed,true);
     await act(()=>root.unmount());root=createRoot(container);await act(()=>root.render(React.createElement(App)));
     await click('Wznów rozpoczęty trening');
-    await click('Wykonane serie (1)');await click('Edytuj serię 1');
+    await click('Cała sesja');assert.match(container.querySelector('.overview').textContent,/22,5/);
+    await click('Ćwiczenie');await click('Edytuj serię 1');
     assert.equal(container.querySelector('[aria-label="Ciężar serii 1"]').value,'22,5');
     for(let i=1;i<data.activeSession.exercises.length;i++)await click('Następne ćwiczenie');
-    await click('Zakończ trening');await click('Zapisz trening');
+    await click('Cała sesja');await click('Zakończ trening');await click('Zapisz trening');
     data=JSON.parse(localStorage.getItem('pakiernia.v2.local')).data;
     assert.equal(data.workouts.length,1);assert.equal(data.workouts[0].volume,180);
     assert.equal(data.activeSession,null);assert.match(container.textContent,/Trening zapisany/);

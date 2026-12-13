@@ -1,3 +1,4 @@
+import { Balance } from "./Balance";
 import { useState } from "react";
 import { ChevronLeft, ChevronRight, Ellipsis, Plus, Utensils, X } from "lucide-react";
 import { DialogSheet } from "./DialogSheet.jsx";
@@ -9,27 +10,11 @@ const dateLabel = day => new Date(`${day}T12:00:00`).toLocaleDateString("pl-PL")
 const timeNow = () => new Date().toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
 const Header = ({ title, onClose }) => <header className="sheet-header"><h2 id="food-title">{title}</h2><button className="icon-button" type="button" aria-label="Zamknij" onClick={onClose}><X size={20} /></button></header>;
 
-function NutritionSummary({ rows, goals = {}, onGoals, title }) {
-  const totals = foodTotals(rows);
-  const target = goals.kcal > 0 ? goals.kcal : null;
-  const amount = totals.kcal.value;
-
-  return <section className="nutrition-card s2-card"><div className="nutrition-overview">
-
-    <div><h2>{title}</h2><p className="nutrition-calories"><strong>{amount == null ? "—" : foodFormat(amount)}</strong> {target != null && "/ " + foodFormat(target) + " "}kcal</p>
-      {target == null ? <button className="text-button nutrition-goal-action" type="button" onClick={onGoals}>Ustaw cel kalorii</button> : amount != null && !totals.kcal.missing ? <small>{amount <= target ? "Pozostało " : "Ponad cel o "}{foodFormat(Math.abs(target - amount))} kcal</small> : <small>{totals.kcal.missing ? "Niepełny bilans kalorii" : "Brak zapisanych kalorii"}</small>}</div>
-  </div>
-    {target != null && <progress aria-label="Realizacja celu kalorii" value={amount ?? 0} max={target}/>}
-    <div className="nutrition-macros">{foodFields.slice(1).map(([key,title,unit]) => <div key={key}>
-      <small><i/> {title}</small><strong>{foodFormat(totals[key].value)} {unit}</strong>
-      {goals[key] > 0 && <small>/ {foodFormat(goals[key])} {unit}</small>}{goals[key] > 0 && <progress aria-label={title} value={totals[key].value ?? 0} max={goals[key]}/>}{totals[key].missing > 0 && <small>Dane niepełne</small>}
-    </div>)}</div>
-  </section>;
-}
-
-function MealForm({ item, day, template, quick, onSave, onClose }) {
+function MealForm({ item, day, template, onSave, onClose }) {
+  const [portion,setPortion]=useState("1");
+  const [favorite,setFavorite]=useState(false);
   const [values, setValues] = useState({ time: timeNow(), date: day, ...item });
-  const [more, setMore] = useState(!quick || Boolean(item));
+
   const [dirty, setDirty] = useState(false);
   const [error, setError] = useState("");
   function change(event) {
@@ -39,18 +24,22 @@ function MealForm({ item, day, template, quick, onSave, onClose }) {
   return <DraftDialogSheet className="p2-form" labelledBy="food-title" dirty={dirty} onClose={onClose}
     onSubmit={event => {
       event.preventDefault();
-      try { if (!onSave(mealValues(values, day, template))) setError("Nie udało się zapisać. Spróbuj ponownie."); }
+      try {
+        const base=mealValues(values,day,template);
+        const portions=template||item?base:{...base,...portionValues(base,portion)};
+        if (!onSave(portions,favorite?mealValues(values,day,true):null)) setError("Nie udało się zapisać. Spróbuj ponownie."); }
       catch (cause) { setError(cause.message); }
     }}>{close => <>
       <Header title={template ? "Ulubiony posiłek" : item ? "Edytuj posiłek" : "Dodaj posiłek"} onClose={close} />
       <div className="sheet-body">
         <label>Nazwa<input name="name" required maxLength={140} value={values.name || ""} onChange={change}/></label>
-        {foodFields.slice(0, more ? 4 : 1).map(([id,label,unit]) => <label key={id}>{label} ({unit})
-          <input name={id} type="number" inputMode="decimal" step="any" min="0" value={values[id] ?? ""} onChange={change} /></label>)}
-        {!more && <button className="text-button meal-more" type="button" aria-expanded={more} onClick={() => setMore(true)}>Dodaj makro i notatkę</button>}
+        {!template&&!item&&<label>Liczba porcji<input inputMode="decimal" value={portion} onChange={event=>{setDirty(true);setPortion(event.target.value)}} required/></label>}
+        <div className="macro-inputs">{foodFields.map(([id,label,unit]) => <label key={id}>{label} ({unit})
+          <input name={id} type="text" inputMode="decimal" value={values[id] ?? ""} onChange={change} /></label>)}</div><small>{!template&&!item?"Na jedną porcję. ":""}Wpisz tylko wartości, które znasz.</small>
+        {!template&&!item&&<label className="save-fav"><input type="checkbox" checked={favorite} onChange={event=>{setDirty(true);setFavorite(event.target.checked)}}/>Dodaj do ulubionych</label>}
         {!template && <div className="p2-grid"><label>Data<input name="date" type="date" value={values.date} onChange={change} required /></label>
           <label>Godzina<input name="time" type="time" value={values.time} onChange={change} required /></label></div>}
-        {more && <label>Notatka<textarea name="note" value={values.note ?? ""} onChange={change}/></label>}
+        <details open={item?.note?true:undefined}><summary>Notatka</summary><label>Notatka<textarea name="note" value={values.note ?? ""} onChange={change}/></label></details>
         {error && <p className="form-error" role="alert">{error}</p>}
       </div>
       <footer className="sheet-footer"><button className="primary-cta" type="submit">{template ? "Zapisz wzorzec" : "Zapisz posiłek"}</button></footer>
@@ -69,12 +58,12 @@ export function FoodPage({ data, today, onPersist, quickMeal, onQuickClose }) {
   const goals = data.nutritionGoals || {};
   const close = () => { setDialog(null); setItem(null); setError(""); onQuickClose(); };
   const open = (next, row = null) => { setDialog(next); setItem(row); setError(""); setRatio("1"); };
-  function store(key, values, previous) {
+  function store(key, values, previous, favorite) {
     const id = previous?.id || crypto.randomUUID();
     const updated = { ...values, id, updatedAt: Date.now() };
     const saved = onPersist(current => {
       if (previous && current[key].find(row => row.id === id)?.updatedAt !== previous.updatedAt) throw new Error("Ten wpis zmienił się. Otwórz aktualną wersję.");
-      return { ...current, [key]: previous ? current[key].map(row => row.id === id ? updated : row) : [...current[key], updated] };
+      return { ...current, ...(favorite?{mealFavourites:[{...favorite,id:crypto.randomUUID(),updatedAt:Date.now()},...current.mealFavourites]}:{}), [key]: previous ? current[key].map(row => row.id === id ? updated : row) : [...current[key], updated] };
     });
     if (saved) {
       if (values.date) { setView("daily"); setDay(values.date); }
@@ -95,12 +84,12 @@ export function FoodPage({ data, today, onPersist, quickMeal, onQuickClose }) {
       <label><span className="visually-hidden">Data dziennika</span><input type="date" value={day} onChange={event => { if (event.target.value) setDay(event.target.value); }} /></label>
       <button type="button" className="icon-button" aria-label="Następny dzień" onClick={() => setDay(shiftDay(day,1))}><ChevronRight size={20}/></button>
     </div>
+    {rows.length>0&&<div className="native"><section className="panel energy"><Balance rows={rows} goals={goals} full/>{!goals?.kcal&&<button className="link" onClick={()=>open("goals")}>Ustaw cel kalorii</button>}</section></div>}
     <SectionNav label="Widoki żywienia" options={[["daily","Dziennik"],["favourites","Ulubione"]]} value={view} onChange={setView} />
-    <NutritionSummary title={day === today ? "Dzisiejsze kalorie" : "Kalorie · " + dateLabel(day)} rows={rows} goals={goals} onGoals={() => open("goals")}/>
     {view === "daily" ? <>
       <div className="p2-heading"><h2>Posiłki</h2><button type="button" onClick={() => open("copy")}>Kopiuj wcześniejszy</button></div>
       <section className="p2-list meal-rows">{rows.length ? rows.map(row => <article className="s2-card" key={row.id}><span className="s2-icon"><Utensils size={19}/></span><div>
-        <small>{row.time}</small><h3>{row.name}</h3><small>B {foodFormat(row.protein)} · W {foodFormat(row.carbs)} · T {foodFormat(row.fat)} g</small>
+        <button className="editMeal" onClick={()=>open("meal", row)}><b>{row.name}</b><small>{row.time}{row.protein!=null?" · "+foodFormat(row.protein)+" g białka":""}</small></button>
         {row.note && <small>{row.note}</small>}</div>
         <strong>{foodFormat(row.kcal)} kcal</strong><button type="button" className="icon-button" aria-label={`Opcje: ${row.name}`} onClick={() => open("options", row)}><Ellipsis size={20}/></button></article>)
         : <div className="s2-card s2-empty"><Utensils size={22}/><p>Brak posiłków w tym dniu.</p></div>}</section>
@@ -112,8 +101,8 @@ export function FoodPage({ data, today, onPersist, quickMeal, onQuickClose }) {
         <button type="button" className="icon-button" aria-label={`Dodaj porcję: ${row.name}`} onClick={() => open("portion", row)}><Plus size={19}/></button></article>)}
         {!favourites.length && <p>Dodaj wzorzec lub zapisz posiłek jako ulubiony.</p>}</section>
     </>}
-    {(quickMeal || ["meal","template"].includes(dialog)) && <MealForm item={item} day={day} quick={quickMeal || !item} template={dialog === "template"}
-      onClose={close} onSave={values => store(dialog === "template" ? "mealFavourites" : "mealEntries", values, item)} />}
+    {(quickMeal || ["meal","template"].includes(dialog)) && <MealForm item={item} day={day} template={dialog === "template"}
+      onClose={close} onSave={(values,favorite) => store(dialog === "template" ? "mealFavourites" : "mealEntries", values, item, favorite)} />}
     {dialog && !["meal","template"].includes(dialog) && <DialogSheet labelledBy="food-title" onClose={close} className="p2-form" onSubmit={dialog === "goals" ? event => {
       event.preventDefault();
       const values = new FormData(event.currentTarget);

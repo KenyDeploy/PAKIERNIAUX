@@ -15,7 +15,7 @@ try {
       const plan = {id:"mobile",name:"Góra ciała",exercises:[exercise.id],targets:{[exercise.id]:{sets:4,reps:8,rest:90}}};
       const workouts = [{id:"earlier",plan,completedAt:Date.now()-86400000,durationSeconds:1200,volume:180,
         exercises:[{...exercise,sets:[{weight:22.5,reps:8,completed:true}]}]}];
-      localStorage.setItem("pakiernia.v2.local",JSON.stringify({revision:0,data:{plans:[plan],workouts}}));
+      localStorage.setItem("pakiernia.v2.local",JSON.stringify({revision:0,data:{plans:[plan],workouts,preferences:{theme:"light"}}}));
     },starterExercises[0]);
     await page.reload();
     await page.locator('.app-shell[data-theme="light"]').waitFor();
@@ -29,20 +29,27 @@ try {
     for (const digit of ["2","7",",","5"]) await pad.getByRole("button",{name:digit,exact:true}).tap();
     await pad.locator(".pad-values button").last().tap();
     await pad.getByRole("button",{name:"6",exact:true}).tap();
-    await button("Gotowe").tap();
+    await button("Zamknij klawiaturę").tap();
     await pad.waitFor({state:"detached"});
     assert.equal(await weight.inputValue(),"27,5");
     assert.equal(await page.getByLabel("Powtórzenia serii 1",{exact:true}).inputValue(),"6");
     const after = await weight.boundingBox();
     assert.ok(Math.abs(before.y-after.y)<1 && Math.abs(before.x-after.x)<1,"Zmiana pozycji pola przy "+width+" px");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
-    await button("Zatwierdź serię 1").tap();
+    await button("Cała sesja").tap();
+    assert.match(await page.locator(".overview").innerText(),/Szkic 27,5 × 6/);
+    await button("Ćwiczenie").tap();
+    await weight.tap();
+    await button("Zapisz serię 1").tap();
+    await pad.waitFor({state:"detached"});
+    const next = await page.getByLabel("Ciężar serii 2",{exact:true}).boundingBox();
+    assert.ok(Math.abs(before.y-next.y)<1,"Zmiana pozycji po zapisie przy "+width+" px");
     await button("Wydłuż przerwę o 15 sekund").tap();
-    assert.match(await page.locator(".compact-rest [role=timer]").innerText(),/01:4[0-5]/);
+    assert.match(await page.locator(".rest-host [role=timer]").innerText(),/01:4[0-5]/);
     await page.reload();
     await button("Wznów rozpoczęty trening").tap();
-    await page.locator(".completed-series-toggle").tap();
-    assert.match(await page.locator(".completed-series").innerText(),/27[,.]5 kg × 6/);
+    await page.locator(".table").waitFor();
+    assert.match(await page.locator(".table").innerText(),/27[,.]5 × 6/);
     console.log("PASS",width,height,"px");
     await page.close();
   }

@@ -1,5 +1,5 @@
 export const themes = [
-  {id:"light",name:"Jasny błękit",accent:"#1549EE"},
+  {id:"light",name:"Jasny",accent:"#006a55"},
   {id:"lime",name:"Electric Lime",accent:"#C9FF31"},
   {id:"magenta",name:"Neon Magenta",accent:"#F43CB6"},
   {id:"blue",name:"Electric Blue",accent:"#4EA5FF"},
@@ -9,10 +9,10 @@ export const themes = [
   {id:"mono",name:"Classic Mono",accent:"#F2F2F2"},
   {id:"graphite-teal",name:"Graphite Teal",accent:"#25DCC6"},
   {id:"ice",name:"Ice Blue",accent:"#70B5FF"},
-  {id:"emerald",name:"Emerald",accent:"#4DDDB0"},
+  {id:"emerald",name:"Emerald",accent:"#78e6bd"},
   {id:"focus-lime",name:"Focus Lime",accent:"#CEFA38"}
 ];
-export const themeFor = id => themes.find(theme=>theme.id===(id || "light")) || themes[1];
+export const themeFor = id => themes.find(theme=>theme.id===(id || "emerald")) || themes[1];
 export function saveTheme(data,id) {
   if(!themes.some(theme=>theme.id===id))throw new Error("Nieznany motyw.");
   return {...data,preferences:{...data.preferences,theme:id}};

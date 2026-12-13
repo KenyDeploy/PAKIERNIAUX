@@ -17,7 +17,7 @@ export function recentExerciseIds(workouts) {
     .flatMap(row => (row.exercises || []).filter(exercise => !exercise.skipped).map(exercise => String(exercise.id))));
 }
 
-const scopeOptions = [["all","Wszystkie"],["favourites","Ulubione"],["recent","Ostatnio używane"]];
+const scopeOptions = [["all","Wszystkie"],["favourites","Ulubione"],["recent","Ostatnie"]];
 export function ExerciseFilters({ exercises, filters, onChange, searchLabel, scopeLabel, compact = false, secondary = false, extraFilters }) {
   const categories = [...new Set(exercises.map(item => item.category).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));
   const equipment = [...new Set(exercises.map(item => item.equipment).filter(Boolean))].sort((a,b) => a.localeCompare(b,"pl"));

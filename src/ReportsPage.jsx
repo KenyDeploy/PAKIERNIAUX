@@ -42,7 +42,7 @@ export function ReportsPage({ data, today, selectedWorkout }) {
       <article><Utensils size={19}/><div><h3>Jedzenie</h3><p>{result.meals.length ? foodFormat(result.nutrition.kcal.value) + " kcal · " + result.meals.length + " wpisów" : "Brak posiłków"}</p>{result.meals.length > 0 && <small>B {foodFormat(result.nutrition.protein.value)} g · W {foodFormat(result.nutrition.carbs.value)} g · T {foodFormat(result.nutrition.fat.value)} g</small>}</div></article>
       <article><Ruler size={19}/><div><h3>Pomiary</h3><p>{result.measured.length ? result.measured.at(-1).metrics.slice(0,3).map(metric => metric.label + " " + foodFormat(metric.value) + " " + metric.unit).join(" · ") : "Brak pomiarów w okresie"}</p></div></article></div>
     </section>
-    <section className="p2-report-actions"><button type="button" className="primary-cta" onClick={copy}><Copy size={18} /> Kopiuj raport do GPT</button>
+    <section className="p2-report-actions"><h2>METAMORFOZA</h2><p className="muted">Skopiuj pełny raport i wklej go w projekcie ChatGPT.</p><button type="button" className="primary-cta" onClick={copy}><Copy size={18} /> Kopiuj raport</button>
       <details className="lite-export"><summary>Eksport i udostępnianie</summary><div className="p2-grid p2-export"><button type="button" onClick={() => downloadText(markdown,`${filename}.md`,"text/markdown;charset=utf-8")}><Download size={17} /> Markdown</button>
         <button type="button" onClick={() => downloadText(JSON.stringify({version:1,...result},null,2),`${filename}.json`,"application/json")}><Download size={17}/> JSON</button></div>
       {navigator.share && <button className="secondary-cta" type="button" onClick={share}><Share size={17}/> Udostępnij raport</button>}</details>
